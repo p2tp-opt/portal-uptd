@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, Bell, BookOpen, Phone, MessageSquare, Clock, ShieldAlert } from 'lucide-react';
 import { useSiteContext } from '../../context/useSiteContext';
 import { defaultSiteSettings } from '../../data/defaultSiteSettings';
+import { SampleBadge } from '../common/SampleBadge';
 
 export const Sidebar: React.FC = () => {
   const { siteSettings } = useSiteContext();
@@ -14,14 +15,17 @@ export const Sidebar: React.FC = () => {
       <div className="bg-gradient-to-br from-primary to-primary-container text-on-primary rounded-2xl p-6 shadow-md border border-secondary/50 relative overflow-hidden">
         <div className="absolute -right-6 -bottom-6 w-32 h-32 bg-kaltim-gold/15 rounded-full blur-xl pointer-events-none" />
 
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
           <span className="inline-flex items-center gap-1.5 bg-badge-opt-bg text-badge-opt-text text-xs font-heading font-bold px-3 py-1 rounded-full shadow-sm">
             <AlertTriangle className="w-3.5 h-3.5" />
             <span>Peringatan Dini OPT</span>
           </span>
-          <span className="text-[10px] bg-secondary/80 text-on-secondary px-2 py-0.5 rounded-full font-bold">
-            {sidebarSettings.alertLevel || 'SIAGA II'}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <SampleBadge />
+            <span className="text-[11px] bg-secondary/80 text-on-secondary px-2 py-0.5 rounded-full font-bold">
+              {sidebarSettings.alertLevel || 'SIAGA II'}
+            </span>
+          </div>
         </div>
 
         <h3 className="text-base font-heading font-bold text-tertiary-fixed mb-2">

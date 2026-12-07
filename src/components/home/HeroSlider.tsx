@@ -68,7 +68,7 @@ export const HeroSlider: React.FC = () => {
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading text-on-primary font-extrabold leading-tight tracking-tight">
             {heroSettings.headlinePrefix || 'Mendukung Perlindungan'}{' '}
             <br className="hidden sm:inline" />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-tertiary-fixed-dim via-kaltim-gold to-primary-fixed">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-tertiary-fixed-dim via-kaltim-gold to-tertiary-fixed">
               {heroSettings.headlineHighlight || 'Tanaman Perkebunan'}
             </span>{' '}
             {heroSettings.headlineSuffix || 'Kalimantan Timur'}
@@ -126,31 +126,35 @@ export const HeroSlider: React.FC = () => {
                 {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
               </button>
 
-              <div className="ml-2 flex flex-col">
+              <div className="ml-2 flex flex-col" aria-live="polite">
                 <span className="text-xs font-heading text-tertiary-fixed font-bold tracking-wide">
                   Slide {((currentSlide % slides.length) + 1)} / {slides.length} • {active.title}
                 </span>
-                <span className="text-[11px] text-surface-container-high line-clamp-1">
+                <span className="text-xs text-surface-container-high line-clamp-1">
                   {active.subtitle}
                 </span>
               </div>
             </div>
 
             {/* Indikator Titik Slide */}
-            <div className="hidden sm:flex items-center gap-1.5" aria-hidden="true">
-              {slides.map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setCurrentSlide(idx)}
-                  className={`h-1.5 rounded-full transition-all ${
-                    idx === (currentSlide % slides.length)
-                      ? 'w-6 bg-kaltim-gold'
-                      : 'w-2 bg-surface-container-high/40 hover:bg-surface-container-high'
-                  }`}
-                  aria-label={`Beralih ke slide ${idx + 1}`}
-                />
-              ))}
+            <div className="hidden sm:flex items-center gap-1.5" role="group" aria-label="Pilih slide banner">
+              {slides.map((slide, idx) => {
+                const isActiveSlide = idx === (currentSlide % slides.length);
+                return (
+                  <button
+                    key={slide.id ?? idx}
+                    type="button"
+                    onClick={() => setCurrentSlide(idx)}
+                    aria-current={isActiveSlide ? 'true' : undefined}
+                    className={`h-2 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-kaltim-gold ${
+                      isActiveSlide
+                        ? 'w-6 bg-kaltim-gold'
+                        : 'w-2 bg-surface-container-high/50 hover:bg-surface-container-high'
+                    }`}
+                    aria-label={`Beralih ke slide ${idx + 1}: ${slide.title}`}
+                  />
+                );
+              })}
             </div>
           </div>
         </div>

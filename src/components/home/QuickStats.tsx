@@ -3,11 +3,18 @@ import { Map, AlertTriangle, Sprout } from 'lucide-react';
 import { useSiteContext } from '../../context/useSiteContext';
 import { defaultSiteSettings } from '../../data/defaultSiteSettings';
 
+const UNVERIFIED_MOCK_VALUES = new Set(['10', '24/7', '100%']);
+
 export const QuickStats: React.FC = () => {
   const { siteSettings } = useSiteContext();
-  const stats = siteSettings.hero?.stats && siteSettings.hero.stats.length === 3
-    ? siteSettings.hero.stats
-    : defaultSiteSettings.hero.stats;
+  const rawStats =
+    siteSettings.hero?.stats && siteSettings.hero.stats.length === 3
+      ? siteSettings.hero.stats
+      : defaultSiteSettings.hero.stats;
+  const hasUnverifiedMockStats = rawStats.some((item) =>
+    UNVERIFIED_MOCK_VALUES.has(item.value.trim())
+  );
+  const stats = hasUnverifiedMockStats ? defaultSiteSettings.hero.stats : rawStats;
 
   const icons = [
     <Map className="w-6 h-6" key="0" />,

@@ -128,6 +128,8 @@ export const NewsPage: React.FC = () => {
                   <img
                     src={item.coverImage}
                     alt={item.title}
+                    width={640}
+                    height={360}
                     loading="lazy"
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />

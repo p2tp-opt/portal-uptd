@@ -19,6 +19,8 @@ export const Footer: React.FC = () => {
                 <img
                   src={profile.logoUrl}
                   alt="Logo UPTD P2TP"
+                  width={44}
+                  height={44}
                   className="h-11 w-auto max-w-[100px] object-contain bg-white rounded-lg p-1 flex-shrink-0"
                 />
               ) : (
@@ -66,7 +68,7 @@ export const Footer: React.FC = () => {
 
             <div className="flex items-center gap-2.5 text-surface-container-high">
               <Phone className="w-4 h-4 text-kaltim-gold flex-shrink-0" />
-              <span>{profile?.phone || '(0541) 273580 / (0541) 743488'}</span>
+              <span>{profile?.phone || '(0541) 273580'}</span>
             </div>
 
             <div className="flex items-center gap-2.5 text-surface-container-high">
@@ -178,8 +180,11 @@ export const Footer: React.FC = () => {
         <div className="mt-12 pt-6 border-t border-primary-container flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-surface-container-high">
           <div>
             <p>
-              {footerSettings?.copyrightText ||
-                `© ${currentYear} UPTD Pengembangan Perlindungan Tanaman Perkebunan Provinsi Kalimantan Timur. Hak Cipta Dilindungi.`}
+              {footerSettings?.copyrightText
+                ? footerSettings.copyrightText.includes('©')
+                  ? footerSettings.copyrightText
+                  : `© ${currentYear} ${footerSettings.copyrightText}`
+                : `© ${currentYear} UPTD Pengembangan Perlindungan Tanaman Perkebunan Provinsi Kalimantan Timur. Hak Cipta Dilindungi.`}
             </p>
             <p className="text-[11px] text-tertiary-fixed-dim mt-0.5">
               Dinas Perkebunan Pemerintah Provinsi Kalimantan Timur • Samarinda

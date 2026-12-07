@@ -75,7 +75,7 @@ export const Header: React.FC = () => {
                 href={`tel:${(profile?.phone || '0541273580').replace(/[^0-9]/g, '')}`}
                 className="font-medium hover:text-tertiary-fixed-dim transition-colors"
               >
-                {profile?.phone || '(0541) 273580 / (0541) 743488'}
+                {profile?.phone || '(0541) 273580'}
               </a>
             </div>
           </div>
@@ -95,6 +95,8 @@ export const Header: React.FC = () => {
               <img
                 src={profile.logoUrl}
                 alt="Logo UPTD P2TP"
+                width={48}
+                height={48}
                 className="h-12 w-auto max-w-[120px] object-contain flex-shrink-0"
               />
             ) : (

@@ -54,6 +54,8 @@ export const GallerySection: React.FC = () => {
                 <img
                   src={item.imageUrl}
                   alt={item.altText}
+                  width={400}
+                  height={300}
                   loading="lazy"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />

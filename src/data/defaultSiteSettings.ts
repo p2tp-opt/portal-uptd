@@ -60,19 +60,19 @@ export const defaultSiteSettings: SiteSettings = {
     ],
     stats: [
       {
-        value: '10',
-        label: 'Kabupaten & Kota',
-        sublabel: 'Wilayah Jangkauan Pemantauan Lapangan',
+        value: 'PHT',
+        label: 'Pengamatan & Pengendalian OPT',
+        sublabel: 'Surveilans dan peramalan hama terpadu',
       },
       {
-        value: '24/7',
-        label: 'Layanan Siaga Lapor OPT',
-        sublabel: 'Respon Cepat Petugas Lapangan Posko',
+        value: 'Klinik',
+        label: 'Konsultasi Tanaman Perkebunan',
+        sublabel: 'Layanan diagnosa pada jam kerja kantor',
       },
       {
-        value: '100%',
-        label: 'Hayati Ramah Lingkungan',
-        sublabel: 'Prioritas Formulasi Agens Hayati & Non-Kimia',
+        value: 'Hayati',
+        label: 'Laboratorium Agens Hayati (APH)',
+        sublabel: 'Pengembangan Trichoderma & musuh alami',
       },
     ],
   },

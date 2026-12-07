@@ -19,6 +19,8 @@ export const WelcomeSection: React.FC = () => {
             <img
               src={welcome.leaderPhoto}
               alt={welcome.leaderName || 'Kepala UPTD'}
+              width={128}
+              height={128}
               className="w-full h-full object-cover"
             />
           ) : (
@@ -54,7 +56,7 @@ export const WelcomeSection: React.FC = () => {
         <div className="pt-2 flex items-center justify-center sm:justify-start gap-3">
           <div className="flex flex-col">
             <span className="font-heading text-sm text-on-surface font-bold">
-              {welcome.leaderName || 'Mahreni Kalsi, S.P., M.P.'}
+              {welcome.leaderName || 'Kepala UPTD P2TP (Placeholder)'}
             </span>
             <span className="text-xs text-text-muted">
               {welcome.leaderTitle || 'Kepala UPTD Pengembangan Perlindungan Tanaman Perkebunan'}

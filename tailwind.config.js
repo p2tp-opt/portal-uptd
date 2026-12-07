@@ -10,7 +10,10 @@ export default {
         // Inti
         'primary': '#003629',
         'primary-container': '#1b4d3e',
+        'primary-fixed': '#b8f0d8',
         'secondary': '#2c694e',
+        'secondary-container': '#d5f2e3',
+        'on-secondary': '#ffffff',
         'kaltim-gold': '#E9A825',
         'gold-light': '#FDF6E7',
         'tertiary': '#402a00',
@@ -40,6 +43,10 @@ export default {
         'badge-opt-bg': '#FEE2E2',
         'badge-opt-text': '#991B1B',
         'error': '#ba1a1a',
+        'error-container': '#ffdad6',
+      },
+      boxShadow: {
+        xs: '0 1px 2px 0 rgba(0, 54, 41, 0.05)',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
