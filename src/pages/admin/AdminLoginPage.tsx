@@ -4,8 +4,8 @@ import { Lock, User, ArrowRight, AlertCircle, Home, ShieldCheck } from 'lucide-r
 import { useAuth } from '../../context/useAuth';
 
 export const AdminLoginPage: React.FC = () => {
-  const [username, setUsername] = useState('operatorp2tp');
-  const [password, setPassword] = useState('admin123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -63,18 +63,18 @@ export const AdminLoginPage: React.FC = () => {
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-heading font-bold text-on-surface" htmlFor="operator-id">
-              ID / Username Operator
+              Email Operator
             </label>
             <div className="relative">
               <input
                 id="operator-id"
-                type="text"
+                type="email"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
                 className="w-full pl-9 pr-3 py-2.5 text-xs bg-surface-container-low rounded-xl border border-border-subtle focus:outline-none focus:ring-2 focus:ring-kaltim-gold"
-                placeholder="operatorp2tp"
-                autoComplete="username"
+                placeholder="operator@kaltimprov.go.id"
+                autoComplete="email"
               />
               <User className="w-4 h-4 text-outline absolute left-3 top-3 pointer-events-none" />
             </div>

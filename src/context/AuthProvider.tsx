@@ -1,55 +1,89 @@
 import React, { useState, useEffect } from 'react';
+import { User } from '@supabase/supabase-js';
 import { AuthContext, AdminUser } from './auth-context';
+import { supabase } from '../services/supabaseClient';
 
-const AUTH_STORAGE_KEY = 'p2tp_admin_auth_session';
+function mapSupabaseUser(sbUser: User | null): AdminUser | null {
+  if (!sbUser || !sbUser.email) return null;
+  const metaName = typeof sbUser.user_metadata?.name === 'string' ? sbUser.user_metadata.name : '';
+  return {
+    id: sbUser.id,
+    email: sbUser.email,
+    name: metaName || 'Operator Teknis P2TP',
+    role: 'operator',
+  };
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AdminUser | null>(() => {
-    try {
-      const stored = localStorage.getItem(AUTH_STORAGE_KEY);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState<AdminUser | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (user) {
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
-    } else {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
+    if (!supabase) {
+      setLoading(false);
+      return;
     }
-  }, [user]);
 
-  const login = async (usernameOrEmail: string, pass: string) => {
-    const input = usernameOrEmail.trim().toLowerCase();
-    if (
-      (input === 'operatorp2tp' ||
-        input === 'operatorp2tp@kaltimprov.go.id' ||
-        input === 'operator@p2tp.kaltimprov.go.id' ||
-        input === 'admin') &&
-      pass === 'admin123'
-    ) {
-      const loggedUser: AdminUser = {
-        email: 'operatorp2tp@kaltimprov.go.id',
-        name: 'Operator Teknis P2TP',
-        role: 'operator',
-      };
-      setUser(loggedUser);
-      return { success: true };
-    }
-    return {
-      success: false,
-      error: 'ID Operator atau kata sandi tidak cocok. Silakan periksa kembali.',
+    let mounted = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      setUser(mapSupabaseUser(data.session?.user ?? null));
+      setLoading(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      setUser(mapSupabaseUser(session?.user ?? null));
+      setLoading(false);
+    });
+
+    return () => {
+      mounted = false;
+      listener.subscription.unsubscribe();
     };
+  }, []);
+
+  const login = async (email: string, pass: string) => {
+    if (!supabase) {
+      return {
+        success: false,
+        error: 'Layanan autentikasi Supabase belum dikonfigurasi.',
+      };
+    }
+
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail || !pass) {
+      return {
+        success: false,
+        error: 'Email dan kata sandi wajib diisi.',
+      };
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizedEmail,
+      password: pass,
+    });
+
+    if (error || !data.user) {
+      return {
+        success: false,
+        error: 'Email atau kata sandi operator tidak valid.',
+      };
+    }
+
+    setUser(mapSupabaseUser(data.user));
+    return { success: true };
   };
 
-  const logout = () => {
+  const logout = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: !!user, login, logout }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, loading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

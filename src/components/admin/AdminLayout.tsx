@@ -35,8 +35,8 @@ export const AdminLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/admin/login');
   };
 
@@ -104,6 +104,7 @@ export const AdminLayout: React.FC = () => {
           <Link
             to="/"
             target="_blank"
+            rel="noopener noreferrer"
             className="flex items-center justify-between px-3 py-2 bg-primary-container hover:bg-secondary text-on-primary rounded-xl text-xs font-heading font-semibold transition-colors"
           >
             <div className="flex items-center gap-2">

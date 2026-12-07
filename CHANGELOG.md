@@ -18,6 +18,16 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 ## [Belum Dirilis]
 
+### Diperbaiki
+- Memperbaiki embed video YouTube di beranda dan galeri melalui helper `src/utils/mediaUrl.ts` (`youtube-nocookie.com/embed/...`), validasi skema URL aman, atribut `sandbox`/`referrerPolicy`, serta dukungan `Escape` dan `role="dialog"` pada modal video.
+- Memperbaiki penyaringan `query` dan `offset` pada `SupabaseContentRepository.listNews` dan `listPublications`, pembaruan `slug` saat judul berita diubah, serta query `getAgendaById`, `getPublicationBySlug`, dan `listVideos`.
+- Memperbaiki kontras teks gradien hero (`to-tertiary-fixed`), aksesibilitas tombol indikator slider (hapus `aria-hidden="true"` pada pembungkus tombol dan tambah `aria-current`), serta menambahkan token warna Tailwind yang belum terdefinisi (`primary-fixed`, `on-secondary`, `secondary-container`, `error-container`, `shadow-xs`).
+- Memastikan footer selalu menampilkan simbol `©` dan tahun dinamis, menyamakan nomor telepon fallback, mengganti kartu klaim unverified di `QuickStats` dengan ringkasan layanan non-angka, menambahkan badge `Contoh` pada widget Peringatan Dini OPT, serta menambahkan atribut `width`/`height` pada gambar.
+
+### Keamanan
+- Menghapus kredensial operator hardcoded dari kode frontend (`AuthProvider.tsx` dan `AdminLoginPage.tsx`) dan memigrasikan login panel operator ke `supabase.auth.signInWithPassword`.
+- Menambahkan migrasi SQL `supabase/migrations/20261207_secure_rls_and_auth.sql` untuk membatasi kebijakan RLS publik hanya baca dan penulisan hanya oleh `admin_users` terautentikasi.
+
 ### Ditambahkan
 - Panel Admin & CMS Khusus Operator (`/admin/login` & `/admin/*`):
   - Autentikasi dan sesi operator dengan proteksi rute `AdminGuard`.
