@@ -418,12 +418,14 @@ export class SupabaseContentRepository implements ContentRepository {
     try {
       let query = supabase.from('news').select('*').order('published_at', { ascending: false });
       if (opts?.category) query = query.eq('category', opts.category);
-      if (opts?.limit) query = query.limit(opts.limit);
+      if (!opts?.query && opts?.offset === undefined && opts?.limit !== undefined) {
+        query = query.limit(opts.limit);
+      }
 
       const { data, error } = await query;
       if (error || !data) return this.fallback.listNews(opts);
 
-      return data.map((d) => ({
+      let items: News[] = data.map((d) => ({
         id: d.id,
         title: d.title,
         slug: d.slug,
@@ -435,6 +437,23 @@ export class SupabaseContentRepository implements ContentRepository {
         author: d.author,
         status: d.status,
       }));
+
+      if (opts?.query) {
+        const q = opts.query.trim().toLowerCase();
+        if (q) {
+          items = items.filter(
+            (n) =>
+              n.title.toLowerCase().includes(q) ||
+              n.excerpt.toLowerCase().includes(q) ||
+              n.content.toLowerCase().includes(q) ||
+              n.category.toLowerCase().includes(q)
+          );
+        }
+      }
+
+      if (opts?.offset !== undefined) items = items.slice(opts.offset);
+      if (opts?.limit !== undefined) items = items.slice(0, opts.limit);
+      return items;
     } catch {
       return this.fallback.listNews(opts);
     }
@@ -508,7 +527,10 @@ export class SupabaseContentRepository implements ContentRepository {
     if (!supabase) return this.fallback.updateNews(id, item);
     try {
       const updatePayload: Record<string, unknown> = {};
-      if (item.title !== undefined) updatePayload.title = item.title;
+      if (item.title !== undefined) {
+        updatePayload.title = item.title;
+        updatePayload.slug = `${generateSlug(item.title)}-${id.slice(-4)}`;
+      }
       if (item.excerpt !== undefined) updatePayload.excerpt = item.excerpt;
       if (item.content !== undefined) updatePayload.content = item.content;
       if (item.category !== undefined) updatePayload.category = item.category;
@@ -577,7 +599,23 @@ export class SupabaseContentRepository implements ContentRepository {
   }
 
   async getAgendaById(id: string): Promise<Agenda | null> {
-    return this.fallback.getAgendaById(id);
+    if (!supabase) return this.fallback.getAgendaById(id);
+    try {
+      const { data, error } = await supabase.from('agenda').select('*').eq('id', id).maybeSingle();
+      if (error || !data) return this.fallback.getAgendaById(id);
+      return {
+        id: data.id,
+        title: data.title,
+        description: data.description,
+        eventDate: data.event_date,
+        startTime: data.start_time,
+        endTime: data.end_time,
+        location: data.location,
+        status: data.status,
+      };
+    } catch {
+      return this.fallback.getAgendaById(id);
+    }
   }
 
   async createAgenda(item: Omit<Agenda, 'id'>): Promise<Agenda> {
@@ -665,12 +703,14 @@ export class SupabaseContentRepository implements ContentRepository {
     try {
       let query = supabase.from('publications').select('*').order('published_at', { ascending: false });
       if (opts?.category) query = query.eq('category', opts.category);
-      if (opts?.limit) query = query.limit(opts.limit);
+      if (!opts?.query && opts?.offset === undefined && opts?.limit !== undefined) {
+        query = query.limit(opts.limit);
+      }
 
       const { data, error } = await query;
       if (error || !data) return this.fallback.listPublications(opts);
 
-      return data.map((d) => ({
+      let items: Publication[] = data.map((d) => ({
         id: d.id,
         title: d.title,
         slug: d.slug,
@@ -682,13 +722,51 @@ export class SupabaseContentRepository implements ContentRepository {
         publishedAt: d.published_at,
         status: d.status,
       }));
+
+      if (opts?.query) {
+        const q = opts.query.trim().toLowerCase();
+        if (q) {
+          items = items.filter(
+            (p) =>
+              p.title.toLowerCase().includes(q) ||
+              p.description.toLowerCase().includes(q) ||
+              p.category.toLowerCase().includes(q)
+          );
+        }
+      }
+
+      if (opts?.offset !== undefined) items = items.slice(opts.offset);
+      if (opts?.limit !== undefined) items = items.slice(0, opts.limit);
+      return items;
     } catch {
       return this.fallback.listPublications(opts);
     }
   }
 
   async getPublicationBySlug(slug: string): Promise<Publication | null> {
-    return this.fallback.getPublicationBySlug(slug);
+    if (!supabase) return this.fallback.getPublicationBySlug(slug);
+    try {
+      const { data, error } = await supabase
+        .from('publications')
+        .select('*')
+        .eq('slug', slug)
+        .maybeSingle();
+      if (error || !data) return this.fallback.getPublicationBySlug(slug);
+      return {
+        id: data.id,
+        title: data.title,
+        slug: data.slug,
+        description: data.description,
+        documentUrl: data.document_url,
+        fileSize: data.file_size,
+        fileType: data.file_type,
+        category: data.category,
+        publishedAt: data.published_at,
+        status: data.status,
+      };
+    } catch {
+      return this.fallback.getPublicationBySlug(slug);
+    }
   }
 
   async createPublication(item: Omit<Publication, 'id' | 'slug'>): Promise<Publication> {
@@ -848,7 +926,11 @@ export class SupabaseContentRepository implements ContentRepository {
   async listVideos(opts?: ListOptions): Promise<Video[]> {
     if (!supabase) return this.fallback.listVideos(opts);
     try {
-      const { data, error } = await supabase.from('videos').select('*');
+      let query = supabase.from('videos').select('*').order('published_at', { ascending: false });
+      if (opts?.category) query = query.eq('category', opts.category);
+      if (opts?.limit) query = query.limit(opts.limit);
+
+      const { data, error } = await query;
       if (error || !data) return this.fallback.listVideos(opts);
 
       return data.map((d) => ({

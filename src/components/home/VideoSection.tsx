@@ -6,6 +6,11 @@ import { useSiteContext } from '../../context/useSiteContext';
 import { defaultSiteSettings } from '../../data/defaultSiteSettings';
 import { formatDateWITA } from '../../utils/date';
 import { SampleBadge } from '../common/SampleBadge';
+import {
+  isDirectVideoFileUrl,
+  toSafeExternalUrl,
+  toSafeYouTubeEmbedUrl,
+} from '../../utils/mediaUrl';
 
 export const VideoSection: React.FC = () => {
   const { siteSettings } = useSiteContext();
@@ -17,8 +22,22 @@ export const VideoSection: React.FC = () => {
     contentRepository.listVideos({ limit: 4 }).then(setVideos);
   }, []);
 
+  useEffect(() => {
+    if (!activeVideo) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveVideo(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeVideo]);
+
   const featured = videos[0];
   const playlist = videos.slice(1);
+  const activeEmbedUrl = activeVideo ? toSafeYouTubeEmbedUrl(activeVideo.videoUrl) : null;
+  const activeIsDirectVideo = activeVideo ? isDirectVideoFileUrl(activeVideo.videoUrl) : false;
+  const activeSafeExternalUrl = activeVideo ? toSafeExternalUrl(activeVideo.videoUrl) : null;
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 w-full">
@@ -56,6 +75,8 @@ export const VideoSection: React.FC = () => {
                 <img
                   src={featured.thumbnailUrl}
                   alt={featured.title}
+                  width={640}
+                  height={360}
                   loading="lazy"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
@@ -141,6 +162,8 @@ export const VideoSection: React.FC = () => {
                       <img
                         src={item.thumbnailUrl}
                         alt={item.title}
+                        width={320}
+                        height={180}
                         loading="lazy"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                       />
@@ -180,6 +203,9 @@ export const VideoSection: React.FC = () => {
         {activeVideo && (
           <div
             className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 animate-fadeIn"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Memutar ${activeVideo.title}`}
             onClick={() => setActiveVideo(null)}
           >
             <div
@@ -201,35 +227,55 @@ export const VideoSection: React.FC = () => {
               </div>
 
               <div className="relative w-full aspect-video bg-black">
-                {activeVideo.videoUrl.startsWith('data:') || activeVideo.videoUrl.includes('.mp4') || activeVideo.videoUrl.includes('.webm') ? (
+                {activeIsDirectVideo ? (
                   <video
                     src={activeVideo.videoUrl}
                     controls
-                    autoPlay
                     className="w-full h-full object-contain"
                   />
-                ) : (
+                ) : activeEmbedUrl ? (
                   <iframe
-                    src={activeVideo.videoUrl}
+                    src={activeEmbedUrl}
                     title={activeVideo.title}
                     className="w-full h-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    sandbox="allow-scripts allow-same-origin allow-presentation"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
                   />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white gap-3">
+                    <p className="text-xs text-surface-container-high max-w-md">
+                      Sumber video tidak mendukung pemutaran tersemat atau bukan dari domain YouTube yang diizinkan.
+                    </p>
+                    {activeSafeExternalUrl && (
+                      <a
+                        href={activeSafeExternalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-kaltim-gold text-on-tertiary-fixed rounded-xl text-xs font-heading font-bold"
+                      >
+                        <span>Buka Sumber Video</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </div>
                 )}
               </div>
 
               <div className="p-4 flex items-center justify-between text-xs text-text-muted">
                 <span>Kategori: <strong className="text-secondary">{activeVideo.category}</strong></span>
-                <a
-                  href={activeVideo.videoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-secondary hover:underline font-bold"
-                >
-                  <span>Buka di Tab Baru</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
+                {activeSafeExternalUrl && (
+                  <a
+                    href={activeSafeExternalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-secondary hover:underline font-bold"
+                  >
+                    <span>Buka di Tab Baru</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
               </div>
             </div>
           </div>

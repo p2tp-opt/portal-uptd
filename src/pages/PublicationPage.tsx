@@ -5,12 +5,14 @@ import { Publication } from '../types/content';
 import { contentRepository } from '../services/contentRepository';
 import { formatDateWITA } from '../utils/date';
 import { SampleBadge } from '../components/common/SampleBadge';
+import { toSafeExternalUrl } from '../utils/mediaUrl';
 
 export const PublicationPage: React.FC = () => {
   const [publications, setPublications] = useState<Publication[]>([]);
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [loading, setLoading] = useState(true);
+  const [placeholderNotice, setPlaceholderNotice] = useState<string | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -81,6 +83,22 @@ export const PublicationPage: React.FC = () => {
         </div>
 
         {/* Daftar Publikasi */}
+        {placeholderNotice && (
+          <div
+            role="status"
+            className="bg-gold-light border-l-4 border-kaltim-gold p-4 rounded-r-xl text-xs text-on-surface flex items-center justify-between gap-4"
+          >
+            <span>{placeholderNotice}</span>
+            <button
+              type="button"
+              onClick={() => setPlaceholderNotice(null)}
+              className="font-heading font-bold text-tertiary-container hover:underline flex-shrink-0"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
+
         {loading ? (
           <div className="flex flex-col gap-4">
             {[1, 2, 3].map((i) => (
@@ -134,19 +152,40 @@ export const PublicationPage: React.FC = () => {
                   </div>
                 </div>
 
-                <a
-                  href={pub.documentUrl || '#'}
-                  onClick={(e) => {
-                    if (!pub.documentUrl || pub.documentUrl === '#') {
-                      e.preventDefault();
-                      alert('Dokumen ini merupakan data contoh (placeholder). Berkas PDF asli akan diunggah oleh instansi.');
-                    }
-                  }}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary hover:bg-secondary font-heading text-xs font-bold rounded-xl transition-colors shadow-sm flex-shrink-0"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Unduh Dokumen</span>
-                </a>
+                {(() => {
+                  const safeDocUrl = toSafeExternalUrl(pub.documentUrl);
+                  const isDataDoc = pub.documentUrl?.startsWith('data:application/pdf');
+                  if (safeDocUrl || isDataDoc) {
+                    return (
+                      <a
+                        href={safeDocUrl || pub.documentUrl}
+                        target={safeDocUrl ? '_blank' : undefined}
+                        rel={safeDocUrl ? 'noopener noreferrer' : undefined}
+                        download={isDataDoc ? `${pub.slug}.pdf` : undefined}
+                        aria-label={`Unduh ${pub.title}`}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary hover:bg-secondary font-heading text-xs font-bold rounded-xl transition-colors shadow-sm flex-shrink-0"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>Unduh Dokumen</span>
+                      </a>
+                    );
+                  }
+                  return (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPlaceholderNotice(
+                          `"${pub.title}" merupakan data contoh (placeholder). Berkas PDF resmi akan tersedia setelah diunggah instansi.`
+                        )
+                      }
+                      aria-label={`Informasi dokumen ${pub.title}`}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-surface-container-low text-primary hover:bg-surface-container font-heading text-xs font-bold rounded-xl transition-colors border border-border-subtle flex-shrink-0"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Dokumen Contoh</span>
+                    </button>
+                  );
+                })()}
               </div>
             ))}
           </div>

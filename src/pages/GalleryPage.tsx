@@ -5,6 +5,11 @@ import { Photo, Video } from '../types/content';
 import { contentRepository } from '../services/contentRepository';
 import { formatDateWITA } from '../utils/date';
 import { SampleBadge } from '../components/common/SampleBadge';
+import {
+  isDirectVideoFileUrl,
+  toSafeExternalUrl,
+  toSafeYouTubeEmbedUrl,
+} from '../utils/mediaUrl';
 
 export const GalleryPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'foto' | 'video'>('foto');
@@ -100,6 +105,8 @@ export const GalleryPage: React.FC = () => {
                   <img
                     src={photo.imageUrl}
                     alt={photo.altText}
+                    width={400}
+                    height={300}
                     loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
@@ -160,6 +167,8 @@ export const GalleryPage: React.FC = () => {
                   <img
                     src={vid.thumbnailUrl}
                     alt={vid.title}
+                    width={640}
+                    height={360}
                     loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
@@ -269,23 +278,38 @@ export const GalleryPage: React.FC = () => {
               </button>
 
               <div className="relative aspect-video w-full bg-black">
-                {selectedVideo.videoUrl.startsWith('data:') || selectedVideo.videoUrl.includes('.mp4') || selectedVideo.videoUrl.includes('.webm') ? (
+                {isDirectVideoFileUrl(selectedVideo.videoUrl) ? (
                   <video
                     src={selectedVideo.videoUrl}
                     controls
-                    autoPlay
                     className="w-full h-full object-contain"
                   />
-                ) : (
+                ) : toSafeYouTubeEmbedUrl(selectedVideo.videoUrl) ? (
                   <iframe
-                    src={selectedVideo.videoUrl}
+                    src={toSafeYouTubeEmbedUrl(selectedVideo.videoUrl) || undefined}
                     title={selectedVideo.title}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
                     className="w-full h-full border-0"
                     sandbox="allow-scripts allow-same-origin allow-presentation"
                     referrerPolicy="strict-origin-when-cross-origin"
                   />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white gap-3">
+                    <p className="text-xs text-surface-container-high max-w-md">
+                      Sumber video tidak mendukung pemutaran tersemat atau bukan dari domain YouTube yang diizinkan.
+                    </p>
+                    {toSafeExternalUrl(selectedVideo.videoUrl) && (
+                      <a
+                        href={toSafeExternalUrl(selectedVideo.videoUrl) || undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-kaltim-gold text-on-tertiary-fixed rounded-xl text-xs font-heading font-bold"
+                      >
+                        <span>Buka Sumber Video</span>
+                      </a>
+                    )}
+                  </div>
                 )}
               </div>
 
