@@ -59,6 +59,7 @@ export interface Photo {
   imageUrl: string;
   takenAt?: ISODate;
   category: string;
+  folderName?: string;
   altText: string;          // Wajib untuk aksesibilitas (WCAG AA)
   isSample?: boolean;
 }

@@ -19,6 +19,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 ## [Belum Dirilis]
 
 ### Ditambahkan
+- Menambahkan fitur **Folder / Album Foto** dan unggah banyak foto sekaligus pada galeri CMS (`/admin/galeri`) dan halaman publik (`/galeri`) (`AdminGalleryPage.tsx`, `GalleryPage.tsx`, `contentRepository.ts`, `fileUpload.ts`, `content.ts`, `supabase/migrations/20261213_add_photo_folder.sql`): mendukung pemilihan banyak foto sekaligus, pemilihan 1 folder langsung dari komputer (`webkitdirectory`), kompresi otomatis ke Supabase Storage bucket `gallery`, pengelompokan album/folder, dan navigasi *Sebelumnya/Berikutnya* di lightbox foto.
 - Menambahkan pengaturan tema warna website (6 preset palet warna + color picker kustom dengan penyesuaian kontras otomatis berbasis CSS variables) dan pilihan corak/vektor latar SVG (`Daun & Flora Tropis`, `Ornamen Dayak Kaltim`, `Ornamen Mega Mendung`, `Kontur Peta Lahan`, `Kisi Lab Hayati`, `Geometris Titik & Garis`, serta fitur upload file vektor `.svg`/`.png`/`.webp` dengan sanitasi aman) lengkap dengan pratinjau langsung pada menu CMS `/admin/tampilan` (`ThemeCustomizerPanel.tsx`, `PatternOverlay.tsx`, `src/utils/theme.ts`).
 
 ### Diperbaiki

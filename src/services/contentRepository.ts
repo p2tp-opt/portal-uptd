@@ -26,7 +26,7 @@ import { defaultSiteSettings } from '../data/defaultSiteSettings';
 import { defaultServices } from '../data/defaultServices';
 import { defaultProfileDetail } from '../data/defaultProfileDetail';
 import { normalizeThemeSettings } from '../utils/theme';
-import { processMediaFile } from '../utils/fileUpload';
+import { compressImageToBlob, processImageFile, processMediaFile } from '../utils/fileUpload';
 import { supabase } from './supabaseClient';
 
 export interface ContentRepository {
@@ -64,7 +64,10 @@ export interface ContentRepository {
 
   // CRUD Galeri Foto
   createPhoto(item: Omit<Photo, 'id'>): Promise<Photo>;
+  createPhotosBatch(items: Omit<Photo, 'id'>[]): Promise<Photo[]>;
+  updatePhoto(id: string, item: Partial<Photo>): Promise<Photo | null>;
   deletePhoto(id: string): Promise<boolean>;
+  deletePhotosByFolder(folderName: string): Promise<boolean>;
 
   // CRUD Galeri Video
   createVideo(item: Omit<Video, 'id'>): Promise<Video>;
@@ -188,6 +191,35 @@ export async function uploadPublicationFile(file: File): Promise<{
     fileType,
     storageUsed: false,
   };
+}
+
+export async function uploadGalleryImageFile(file: File, folderName?: string): Promise<string> {
+  if (supabase) {
+    try {
+      const blob = await compressImageToBlob(file, 1400, 0.82);
+      const folderSlug = folderName ? generateSlug(folderName) || 'umum' : 'umum';
+      const fileSlug = generateSlug(file.name.replace(/\.[^/.]+$/, '')) || 'foto';
+      const storagePath = `${folderSlug}/${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${fileSlug}.jpg`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('gallery')
+        .upload(storagePath, blob, {
+          upsert: false,
+          contentType: 'image/jpeg',
+        });
+
+      if (!uploadError) {
+        const { data: pubData } = supabase.storage.from('gallery').getPublicUrl(storagePath);
+        if (pubData?.publicUrl) {
+          return pubData.publicUrl;
+        }
+      }
+    } catch {
+      // fallback ke inline terkompresi di bawah
+    }
+  }
+
+  return processImageFile(file, 1200, 0.8);
 }
 
 // --------------------------------------------------------------------------
@@ -384,14 +416,42 @@ export class LocalStorageContentRepository implements ContentRepository {
     const id = `photo-${Date.now()}`;
     const newItem: Photo = { ...item, id };
     list.unshift(newItem);
-    this.setStorage(STORAGE_KEYS.PHOTOS, list);
+    this.setStorage(STORAGE_KEYS.PHOTOS, list, true);
     return newItem;
+  }
+
+  async createPhotosBatch(items: Omit<Photo, 'id'>[]): Promise<Photo[]> {
+    const list = this.getStorage<Photo[]>(STORAGE_KEYS.PHOTOS, mockPhotos);
+    const now = Date.now();
+    const created = items.map((item, idx) => ({
+      ...item,
+      id: `photo-${now}-${idx}`,
+    }));
+    this.setStorage(STORAGE_KEYS.PHOTOS, [...created, ...list], true);
+    return created;
+  }
+
+  async updatePhoto(id: string, item: Partial<Photo>): Promise<Photo | null> {
+    const list = this.getStorage<Photo[]>(STORAGE_KEYS.PHOTOS, mockPhotos);
+    const idx = list.findIndex((p) => p.id === id);
+    if (idx === -1) return null;
+    list[idx] = { ...list[idx], ...item };
+    this.setStorage(STORAGE_KEYS.PHOTOS, list, true);
+    return list[idx];
   }
 
   async deletePhoto(id: string): Promise<boolean> {
     let list = this.getStorage<Photo[]>(STORAGE_KEYS.PHOTOS, mockPhotos);
     const initialLen = list.length;
     list = list.filter((p) => p.id !== id);
+    this.setStorage(STORAGE_KEYS.PHOTOS, list);
+    return list.length < initialLen;
+  }
+
+  async deletePhotosByFolder(folderName: string): Promise<boolean> {
+    let list = this.getStorage<Photo[]>(STORAGE_KEYS.PHOTOS, mockPhotos);
+    const initialLen = list.length;
+    list = list.filter((p) => (p.folderName || '') !== folderName);
     this.setStorage(STORAGE_KEYS.PHOTOS, list);
     return list.length < initialLen;
   }
@@ -988,7 +1048,11 @@ export class SupabaseContentRepository implements ContentRepository {
   async listPhotos(opts?: ListOptions): Promise<Photo[]> {
     if (!supabase) return this.fallback.listPhotos(opts);
     try {
-      let query = supabase.from('photos').select('*').order('taken_at', { ascending: false });
+      let query = supabase
+        .from('photos')
+        .select('*')
+        .order('taken_at', { ascending: false })
+        .order('created_at', { ascending: false });
       if (opts?.category) query = query.eq('category', opts.category);
       if (opts?.limit) query = query.limit(opts.limit);
 
@@ -1002,6 +1066,7 @@ export class SupabaseContentRepository implements ContentRepository {
         imageUrl: d.image_url,
         takenAt: d.taken_at,
         category: d.category,
+        folderName: d.folder_name || undefined,
         altText: d.alt_text,
       }));
     } catch {
@@ -1010,47 +1075,92 @@ export class SupabaseContentRepository implements ContentRepository {
   }
 
   async createPhoto(item: Omit<Photo, 'id'>): Promise<Photo> {
-    if (!supabase) return this.fallback.createPhoto(item);
-    try {
-      const { data, error } = await supabase
-        .from('photos')
-        .insert([
-          {
-            title: item.title,
-            description: item.description,
-            image_url: item.imageUrl,
-            taken_at: item.takenAt,
-            category: item.category,
-            alt_text: item.altText,
-          },
-        ])
-        .select()
-        .single();
+    const created = await this.createPhotosBatch([item]);
+    return created[0];
+  }
 
-      if (error || !data) return this.fallback.createPhoto(item);
+  async createPhotosBatch(items: Omit<Photo, 'id'>[]): Promise<Photo[]> {
+    if (!supabase) return this.fallback.createPhotosBatch(items);
+    const payload = items.map((item) => ({
+      title: item.title,
+      description: item.description || null,
+      image_url: item.imageUrl,
+      taken_at: item.takenAt || null,
+      category: item.category,
+      folder_name: item.folderName?.trim() || null,
+      alt_text: item.altText || item.title,
+    }));
 
-      return {
-        id: data.id,
-        title: data.title,
-        description: data.description,
-        imageUrl: data.image_url,
-        takenAt: data.taken_at,
-        category: data.category,
-        altText: data.alt_text,
-      };
-    } catch {
-      return this.fallback.createPhoto(item);
+    const { data, error } = await supabase.from('photos').insert(payload).select();
+    if (error || !data) {
+      throw formatSupabaseWriteError(error, 'menyimpan foto dokumentasi');
     }
+
+    return data.map((d) => ({
+      id: d.id,
+      title: d.title,
+      description: d.description,
+      imageUrl: d.image_url,
+      takenAt: d.taken_at,
+      category: d.category,
+      folderName: d.folder_name || undefined,
+      altText: d.alt_text,
+    }));
+  }
+
+  async updatePhoto(id: string, item: Partial<Photo>): Promise<Photo | null> {
+    if (!supabase) return this.fallback.updatePhoto(id, item);
+    if (!UUID_REGEX.test(id)) return this.fallback.updatePhoto(id, item);
+
+    const updatePayload: Record<string, unknown> = {};
+    if (item.title !== undefined) updatePayload.title = item.title;
+    if (item.description !== undefined) updatePayload.description = item.description;
+    if (item.imageUrl !== undefined) updatePayload.image_url = item.imageUrl;
+    if (item.takenAt !== undefined) updatePayload.taken_at = item.takenAt;
+    if (item.category !== undefined) updatePayload.category = item.category;
+    if (item.folderName !== undefined) updatePayload.folder_name = item.folderName.trim() || null;
+    if (item.altText !== undefined) updatePayload.alt_text = item.altText;
+
+    const { data, error } = await supabase
+      .from('photos')
+      .update(updatePayload)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error || !data) {
+      throw formatSupabaseWriteError(error, 'memperbarui foto');
+    }
+
+    return {
+      id: data.id,
+      title: data.title,
+      description: data.description,
+      imageUrl: data.image_url,
+      takenAt: data.taken_at,
+      category: data.category,
+      folderName: data.folder_name || undefined,
+      altText: data.alt_text,
+    };
   }
 
   async deletePhoto(id: string): Promise<boolean> {
     if (!supabase) return this.fallback.deletePhoto(id);
-    try {
-      const { error } = await supabase.from('photos').delete().eq('id', id);
-      return !error;
-    } catch {
-      return this.fallback.deletePhoto(id);
+    if (!UUID_REGEX.test(id)) return this.fallback.deletePhoto(id);
+    const { error } = await supabase.from('photos').delete().eq('id', id);
+    if (error) {
+      throw formatSupabaseWriteError(error, 'menghapus foto');
     }
+    return true;
+  }
+
+  async deletePhotosByFolder(folderName: string): Promise<boolean> {
+    if (!supabase) return this.fallback.deletePhotosByFolder(folderName);
+    const { error } = await supabase.from('photos').delete().eq('folder_name', folderName);
+    if (error) {
+      throw formatSupabaseWriteError(error, 'menghapus folder foto');
+    }
+    return true;
   }
 
   async listVideos(opts?: ListOptions): Promise<Video[]> {
