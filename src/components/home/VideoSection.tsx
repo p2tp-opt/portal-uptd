@@ -231,6 +231,7 @@ export const VideoSection: React.FC = () => {
                   <video
                     src={activeVideo.videoUrl}
                     controls
+                    playsInline
                     className="w-full h-full object-contain"
                   />
                 ) : activeEmbedUrl ? (

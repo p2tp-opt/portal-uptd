@@ -516,6 +516,7 @@ export const GalleryPage: React.FC = () => {
                   <video
                     src={selectedVideo.videoUrl}
                     controls
+                    playsInline
                     className="w-full h-full object-contain"
                   />
                 ) : toSafeYouTubeEmbedUrl(selectedVideo.videoUrl) ? (
@@ -547,11 +548,23 @@ export const GalleryPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="p-4 bg-surface-container-lowest text-on-surface">
-                <h3 className="font-heading font-bold text-base text-primary">
-                  {selectedVideo.title}
-                </h3>
-                <p className="text-xs text-text-muted mt-1">{selectedVideo.description}</p>
+              <div className="p-4 bg-surface-container-lowest text-on-surface flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-heading font-bold text-base text-primary">
+                    {selectedVideo.title}
+                  </h3>
+                  <p className="text-xs text-text-muted mt-1">{selectedVideo.description}</p>
+                </div>
+                {toSafeExternalUrl(selectedVideo.videoUrl) && (
+                  <a
+                    href={toSafeExternalUrl(selectedVideo.videoUrl) || undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-heading font-bold text-secondary hover:underline flex-shrink-0"
+                  >
+                    Buka / Unduh Video
+                  </a>
+                )}
               </div>
             </div>
           </div>

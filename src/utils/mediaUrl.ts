@@ -57,7 +57,7 @@ export function toSafeYouTubeEmbedUrl(rawUrl?: string): string | null {
 }
 
 /**
- * Memeriksa apakah URL menunjuk ke berkas video langsung (MP4/WebM/Ogg atau data:video).
+ * Memeriksa apakah URL menunjuk ke berkas video langsung (MP4/MOV/WebM/Ogg atau data:video).
  */
 export function isDirectVideoFileUrl(rawUrl?: string): boolean {
   if (!rawUrl) return false;
@@ -67,7 +67,12 @@ export function isDirectVideoFileUrl(rawUrl?: string): boolean {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:') return false;
     const path = parsed.pathname.toLowerCase();
-    return path.endsWith('.mp4') || path.endsWith('.webm') || path.endsWith('.ogg');
+    return (
+      path.endsWith('.mp4') ||
+      path.endsWith('.mov') ||
+      path.endsWith('.webm') ||
+      path.endsWith('.ogg')
+    );
   } catch {
     return false;
   }

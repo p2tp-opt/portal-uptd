@@ -15,9 +15,13 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { Photo, Video } from '../../types/content';
-import { contentRepository, uploadGalleryImageFile } from '../../services/contentRepository';
+import {
+  contentRepository,
+  uploadGalleryImageFile,
+  uploadVideoFile,
+} from '../../services/contentRepository';
 import { formatDateWITA } from '../../utils/date';
-import { processImageFile, processMediaFile } from '../../utils/fileUpload';
+import { processImageFile } from '../../utils/fileUpload';
 
 interface QueuedPhotoFile {
   id: string;
@@ -58,13 +62,17 @@ export const AdminGalleryPage: React.FC = () => {
 
   // Modal Video
   const [videoModalOpen, setVideoModalOpen] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [savingVideo, setSavingVideo] = useState(false);
+  const [videoModalError, setVideoModalError] = useState('');
+  const [uploadedVideoLabel, setUploadedVideoLabel] = useState('');
   const videoThumbInputRef = useRef<HTMLInputElement>(null);
   const videoFileInputRef = useRef<HTMLInputElement>(null);
   const [videoForm, setVideoForm] = useState({
     title: '',
     description: '',
     thumbnailUrl: 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
-    videoUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    videoUrl: '',
     category: 'Pengendalian Hayati',
     duration: '06:30',
   });
@@ -226,9 +234,15 @@ export const AdminGalleryPage: React.FC = () => {
   };
 
   const handleDeleteVideo = async (id: string, title: string) => {
-    if (window.confirm(`Hapus video "${title}"?`)) {
+    if (!window.confirm(`Hapus video "${title}"?`)) return;
+    setPageError('');
+    try {
       await contentRepository.deleteVideo(id);
+      setPageSuccess(`Video "${title}" berhasil dihapus.`);
+      setTimeout(() => setPageSuccess(''), 3500);
       await loadData();
+    } catch (err) {
+      setPageError(err instanceof Error ? err.message : 'Gagal menghapus video.');
     }
   };
 
@@ -317,19 +331,72 @@ export const AdminGalleryPage: React.FC = () => {
     }
   };
 
+  const openVideoModal = () => {
+    setVideoModalError('');
+    setUploadedVideoLabel('');
+    setVideoForm({
+      title: '',
+      description: '',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
+      videoUrl: '',
+      category: 'Pengendalian Hayati',
+      duration: '06:30',
+    });
+    setVideoModalOpen(true);
+  };
+
+  const handleVideoFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setVideoModalError('');
+    setUploadingVideo(true);
+    try {
+      const res = await uploadVideoFile(file);
+      setUploadedVideoLabel(`${file.name} (${res.size})`);
+      setVideoForm((prev) => ({
+        ...prev,
+        videoUrl: res.url,
+        title: prev.title.trim() ? prev.title : file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' '),
+      }));
+    } catch (err) {
+      setVideoModalError(err instanceof Error ? err.message : 'Gagal mengunggah berkas video.');
+    } finally {
+      setUploadingVideo(false);
+    }
+  };
+
   const handleAddVideoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await contentRepository.createVideo({
-      title: videoForm.title,
-      description: videoForm.description,
-      thumbnailUrl: videoForm.thumbnailUrl,
-      videoUrl: videoForm.videoUrl,
-      category: videoForm.category,
-      duration: videoForm.duration,
-      publishedAt: new Date().toISOString(),
-    });
-    setVideoModalOpen(false);
-    await loadData();
+    setVideoModalError('');
+    setPageError('');
+
+    if (!videoForm.videoUrl.trim()) {
+      setVideoModalError('Silakan unggah file video (MP4 / MOV) atau masukkan tautan video YouTube / HTTPS.');
+      return;
+    }
+
+    setSavingVideo(true);
+    try {
+      await contentRepository.createVideo({
+        title: videoForm.title.trim(),
+        description: videoForm.description.trim(),
+        thumbnailUrl: videoForm.thumbnailUrl.trim(),
+        videoUrl: videoForm.videoUrl.trim(),
+        category: videoForm.category,
+        duration: videoForm.duration.trim(),
+        publishedAt: new Date().toISOString(),
+      });
+      setVideoModalOpen(false);
+      setPageSuccess(`Video "${videoForm.title.trim()}" berhasil disimpan.`);
+      setTimeout(() => setPageSuccess(''), 4000);
+      await loadData();
+    } catch (err) {
+      setVideoModalError(err instanceof Error ? err.message : 'Gagal menyimpan video.');
+    } finally {
+      setSavingVideo(false);
+    }
   };
 
   return (
@@ -346,7 +413,7 @@ export const AdminGalleryPage: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => (activeTab === 'foto' ? openPhotoModal('') : setVideoModalOpen(true))}
+          onClick={() => (activeTab === 'foto' ? openPhotoModal('') : openVideoModal())}
           className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-secondary text-on-primary font-heading text-xs font-bold rounded-xl transition-all shadow-sm self-start sm:self-auto"
         >
           {activeTab === 'foto' ? (
@@ -881,19 +948,27 @@ export const AdminGalleryPage: React.FC = () => {
       {/* Modal Tambah Video */}
       {videoModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-surface-container-lowest max-w-lg w-full rounded-3xl p-6 sm:p-8 shadow-2xl border border-border-subtle flex flex-col gap-4">
+          <div className="bg-surface-container-lowest max-w-lg w-full rounded-3xl p-6 sm:p-8 shadow-2xl border border-border-subtle max-h-[92vh] overflow-y-auto flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-border-subtle pb-3">
               <h2 className="text-lg font-heading font-extrabold text-primary">
                 Tambah Video Edukasi
               </h2>
               <button
                 type="button"
+                disabled={savingVideo || uploadingVideo}
                 onClick={() => setVideoModalOpen(false)}
-                className="p-1.5 rounded-lg text-outline hover:text-primary transition-colors"
+                className="p-1.5 rounded-lg text-outline hover:text-primary transition-colors disabled:opacity-50"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {videoModalError && (
+              <div className="p-3 rounded-xl bg-badge-opt-bg text-badge-opt-text text-xs flex items-start gap-2 border border-red-200">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <span>{videoModalError}</span>
+              </div>
+            )}
 
             <form onSubmit={handleAddVideoSubmit} className="flex flex-col gap-3 text-xs">
               <div className="flex flex-col gap-1">
@@ -935,49 +1010,70 @@ export const AdminGalleryPage: React.FC = () => {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="font-heading font-bold text-on-surface">Sumber Video (File / YouTube)</label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="font-heading font-bold text-on-surface">
+                    Sumber Video (MP4 / MOV / YouTube)
+                  </label>
                   <div>
                     <input
                       ref={videoFileInputRef}
                       type="file"
-                      accept="video/mp4,video/webm,video/*"
+                      accept="video/mp4,video/quicktime,video/webm,video/ogg,.mp4,.mov,.webm,.ogg"
                       className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          try {
-                            const res = await processMediaFile(file);
-                            setVideoForm({
-                              ...videoForm,
-                              videoUrl: res.dataUrl,
-                              title: videoForm.title || res.name.replace(/\.[^/.]+$/, ''),
-                            });
-                          } catch (err) {
-                            alert('Gagal membaca video: ' + String(err));
-                          }
-                        }
-                      }}
+                      onChange={handleVideoFileUpload}
                     />
                     <button
                       type="button"
+                      disabled={uploadingVideo || savingVideo}
                       onClick={() => videoFileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-secondary text-on-secondary rounded-lg font-heading font-bold text-xs hover:bg-primary transition-colors shadow-xs"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-secondary text-on-secondary rounded-lg font-heading font-bold text-xs hover:bg-primary transition-colors shadow-xs disabled:opacity-50"
                     >
-                      <Upload className="w-3.5 h-3.5 text-kaltim-gold" />
-                      <span>Unggah File Video (MP4)</span>
+                      {uploadingVideo ? (
+                        <>
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-kaltim-gold" />
+                          <span>Mengunggah Video...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-3.5 h-3.5 text-kaltim-gold" />
+                          <span>Unggah Video (MP4 / MOV)</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 </div>
 
-                <input
-                  type="text"
-                  required
-                  value={videoForm.videoUrl}
-                  onChange={(e) => setVideoForm({ ...videoForm, videoUrl: e.target.value })}
-                  placeholder="https://www.youtube-nocookie.com/embed/... atau klik Unggah Video"
-                  className="w-full px-3 py-2 bg-surface-container-low rounded-xl border border-border-subtle focus:outline-none focus:ring-2 focus:ring-kaltim-gold text-xs"
-                />
+                {videoForm.videoUrl.startsWith('data:') ? (
+                  <div className="p-3 rounded-xl bg-badge-activity-bg text-badge-activity-text border border-secondary/30 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CheckCircle className="w-4 h-4 flex-shrink-0" />
+                      <span className="truncate font-semibold">
+                        Video siap disimpan: {uploadedVideoLabel || 'Berkas video lokal'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUploadedVideoLabel('');
+                        setVideoForm((prev) => ({ ...prev, videoUrl: '' }));
+                      }}
+                      className="text-[11px] font-heading font-bold text-error hover:underline flex-shrink-0"
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    value={videoForm.videoUrl}
+                    onChange={(e) => setVideoForm({ ...videoForm, videoUrl: e.target.value })}
+                    placeholder="https://www.youtube.com/watch?v=... atau unggah MP4 / MOV di atas"
+                    className="w-full px-3 py-2 bg-surface-container-low rounded-xl border border-border-subtle focus:outline-none focus:ring-2 focus:ring-kaltim-gold text-xs"
+                  />
+                )}
+                <span className="text-[11px] text-text-muted">
+                  Mendukung unggah langsung format .MP4, .MOV, .WEBM, .OGG (maks. 50 MB) atau tautan YouTube.
+                </span>
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -996,7 +1092,7 @@ export const AdminGalleryPage: React.FC = () => {
                             const compressed = await processImageFile(file, 1200, 0.85);
                             setVideoForm({ ...videoForm, thumbnailUrl: compressed });
                           } catch (err) {
-                            alert('Gagal memproses thumbnail: ' + String(err));
+                            setVideoModalError('Gagal memproses thumbnail: ' + String(err));
                           }
                         }
                       }}
@@ -1047,16 +1143,25 @@ export const AdminGalleryPage: React.FC = () => {
               <div className="pt-2 border-t border-border-subtle flex items-center justify-end gap-2">
                 <button
                   type="button"
+                  disabled={savingVideo || uploadingVideo}
                   onClick={() => setVideoModalOpen(false)}
-                  className="px-4 py-2 bg-surface-container-low rounded-xl font-heading font-semibold"
+                  className="px-4 py-2 bg-surface-container-low rounded-xl font-heading font-semibold disabled:opacity-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-primary hover:bg-secondary text-on-primary rounded-xl font-heading font-bold shadow-sm"
+                  disabled={savingVideo || uploadingVideo}
+                  className="inline-flex items-center gap-2 px-5 py-2 bg-primary hover:bg-secondary text-on-primary rounded-xl font-heading font-bold shadow-sm disabled:opacity-50"
                 >
-                  Simpan Video
+                  {savingVideo ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-kaltim-gold" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <span>Simpan Video</span>
+                  )}
                 </button>
               </div>
             </form>

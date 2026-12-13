@@ -222,6 +222,77 @@ export async function uploadGalleryImageFile(file: File, folderName?: string): P
   return processImageFile(file, 1200, 0.8);
 }
 
+export async function uploadVideoFile(file: File): Promise<{ url: string; size: string }> {
+  const extMatch = file.name.toLowerCase().match(/\.([a-z0-9]+)$/);
+  const ext = extMatch ? extMatch[1] : 'mp4';
+  const allowedExts = new Set(['mp4', 'mov', 'webm', 'ogg']);
+  if (!allowedExts.has(ext) && !file.type.startsWith('video/')) {
+    throw new Error('Format video tidak didukung. Gunakan file .MP4, .MOV, .WEBM, atau .OGG.');
+  }
+
+  const canonicalMime =
+    ext === 'mov'
+      ? 'video/quicktime'
+      : ext === 'webm'
+        ? 'video/webm'
+        : ext === 'ogg'
+          ? 'video/ogg'
+          : 'video/mp4';
+
+  const sizeKB = Math.max(1, Math.round(file.size / 1024));
+  const size = sizeKB >= 1024 ? `${(sizeKB / 1024).toFixed(1)} MB` : `${sizeKB} KB`;
+
+  const MAX_STORAGE_BYTES = 50 * 1024 * 1024;
+  if (file.size > MAX_STORAGE_BYTES) {
+    throw new Error(`Ukuran video (${size}) melebihi batas unggah 50 MB. Kompres video terlebih dahulu atau gunakan tautan YouTube.`);
+  }
+
+  let storageFailureReason = '';
+  if (supabase) {
+    const safeName = generateSlug(file.name.replace(/\.[^/.]+$/, '')) || 'video-edukasi';
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${safeName}.${ext}`;
+
+    for (const [bucket, path] of [
+      ['videos', fileName],
+      ['gallery', `videos/${fileName}`],
+    ] as const) {
+      try {
+        const { error: uploadError } = await supabase.storage
+          .from(bucket)
+          .upload(path, file, {
+            upsert: false,
+            contentType: file.type || canonicalMime,
+          });
+        if (!uploadError) {
+          const { data: pubData } = supabase.storage.from(bucket).getPublicUrl(path);
+          if (pubData?.publicUrl) {
+            return { url: pubData.publicUrl, size };
+          }
+        } else {
+          storageFailureReason = uploadError.message;
+        }
+      } catch (err) {
+        storageFailureReason = err instanceof Error ? err.message : String(err);
+      }
+    }
+  }
+
+  const MAX_INLINE_VIDEO_BYTES = 8 * 1024 * 1024;
+  if (file.size > MAX_INLINE_VIDEO_BYTES) {
+    const detail = storageFailureReason ? ` (Storage: ${storageFailureReason})` : '';
+    throw new Error(
+      `Ukuran video (${size}) melebihi batas simpan inline 8 MB${detail}. Pastikan sesi login admin aktif atau gunakan tautan YouTube.`
+    );
+  }
+
+  const media = await processMediaFile(file);
+  const normalizedDataUrl = media.dataUrl.replace(
+    /^data:[^;]*;base64,/i,
+    `data:${canonicalMime};base64,`
+  );
+  return { url: normalizedDataUrl, size: media.size };
+}
+
 // --------------------------------------------------------------------------
 // 1. IMPLEMENTASI LOCAL STORAGE (Fallback & Offline Standalone)
 // --------------------------------------------------------------------------
@@ -1190,48 +1261,46 @@ export class SupabaseContentRepository implements ContentRepository {
 
   async createVideo(item: Omit<Video, 'id'>): Promise<Video> {
     if (!supabase) return this.fallback.createVideo(item);
-    try {
-      const { data, error } = await supabase
-        .from('videos')
-        .insert([
-          {
-            title: item.title,
-            description: item.description,
-            thumbnail_url: item.thumbnailUrl,
-            video_url: item.videoUrl,
-            duration: item.duration,
-            category: item.category,
-            published_at: item.publishedAt,
-          },
-        ])
-        .select()
-        .single();
+    const { data, error } = await supabase
+      .from('videos')
+      .insert([
+        {
+          title: item.title,
+          description: item.description,
+          thumbnail_url: item.thumbnailUrl,
+          video_url: item.videoUrl,
+          duration: item.duration,
+          category: item.category,
+          published_at: item.publishedAt,
+        },
+      ])
+      .select('id, title, description, thumbnail_url, duration, category, published_at')
+      .single();
 
-      if (error || !data) return this.fallback.createVideo(item);
-
-      return {
-        id: data.id,
-        title: data.title,
-        description: data.description,
-        thumbnailUrl: data.thumbnail_url,
-        videoUrl: data.video_url,
-        duration: data.duration,
-        category: data.category,
-        publishedAt: data.published_at,
-      };
-    } catch {
-      return this.fallback.createVideo(item);
+    if (error || !data) {
+      throw formatSupabaseWriteError(error, 'menyimpan video edukasi');
     }
+
+    return {
+      id: data.id,
+      title: data.title,
+      description: data.description,
+      thumbnailUrl: data.thumbnail_url,
+      videoUrl: item.videoUrl,
+      duration: data.duration,
+      category: data.category,
+      publishedAt: data.published_at,
+    };
   }
 
   async deleteVideo(id: string): Promise<boolean> {
     if (!supabase) return this.fallback.deleteVideo(id);
-    try {
-      const { error } = await supabase.from('videos').delete().eq('id', id);
-      return !error;
-    } catch {
-      return this.fallback.deleteVideo(id);
+    if (!UUID_REGEX.test(id)) return this.fallback.deleteVideo(id);
+    const { error } = await supabase.from('videos').delete().eq('id', id);
+    if (error) {
+      throw formatSupabaseWriteError(error, 'menghapus video edukasi');
     }
+    return true;
   }
 
   async getProfile(): Promise<ProfileContact> {
