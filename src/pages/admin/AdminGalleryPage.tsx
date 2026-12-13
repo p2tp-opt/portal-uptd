@@ -131,6 +131,16 @@ export const AdminGalleryPage: React.FC = () => {
     };
   }, [photos]);
 
+  const videoCategorySuggestions = useMemo(() => {
+    const defaults = ['Pengendalian Hayati', 'Edukasi Ekologi', 'Praktik Lapang'];
+    const set = new Set<string>(defaults);
+    for (const v of videos) {
+      const c = v.category?.trim();
+      if (c) set.add(c);
+    }
+    return Array.from(set);
+  }, [videos]);
+
   const filteredPhotos = useMemo(() => {
     if (selectedFolderFilter === 'ALL') return photos;
     if (selectedFolderFilter === 'UNGROUPED') {
@@ -384,7 +394,7 @@ export const AdminGalleryPage: React.FC = () => {
         description: videoForm.description.trim(),
         thumbnailUrl: videoForm.thumbnailUrl.trim(),
         videoUrl: videoForm.videoUrl.trim(),
-        category: videoForm.category,
+        category: videoForm.category.trim() || 'Edukasi OPT',
         duration: videoForm.duration.trim(),
         publishedAt: new Date().toISOString(),
       });
@@ -983,21 +993,44 @@ export const AdminGalleryPage: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1">
-                  <label className="font-heading font-bold text-on-surface">Kategori</label>
-                  <select
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <label className="font-heading font-bold text-on-surface">
+                    Kategori (Ketik Sendiri / Pilih)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    list="video-category-suggestions"
                     value={videoForm.category}
                     onChange={(e) => setVideoForm({ ...videoForm, category: e.target.value })}
+                    placeholder="Ketik kategori video..."
                     className="w-full px-3 py-2 bg-surface-container-low rounded-xl border border-border-subtle focus:outline-none focus:ring-2 focus:ring-kaltim-gold"
-                  >
-                    <option value="Pengendalian Hayati">Pengendalian Hayati</option>
-                    <option value="Edukasi Ekologi">Edukasi Ekologi</option>
-                    <option value="Praktik Lapang">Praktik Lapang</option>
-                  </select>
+                  />
+                  <datalist id="video-category-suggestions">
+                    {videoCategorySuggestions.map((cat) => (
+                      <option key={cat} value={cat} />
+                    ))}
+                  </datalist>
+                  <div className="flex flex-wrap gap-1">
+                    {videoCategorySuggestions.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setVideoForm({ ...videoForm, category: cat })}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-heading font-semibold transition-colors ${
+                          videoForm.category.trim() === cat
+                            ? 'bg-secondary text-on-secondary'
+                            : 'bg-surface-container-low text-text-muted hover:bg-surface-container'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1.5">
                   <label className="font-heading font-bold text-on-surface">Durasi (MM:SS)</label>
                   <input
                     type="text"
