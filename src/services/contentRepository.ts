@@ -124,8 +124,16 @@ export async function uploadPublicationFile(file: File): Promise<{
   const extMatch = file.name.toLowerCase().match(/\.([a-z0-9]+)$/);
   const ext = extMatch ? extMatch[1] : 'pdf';
   const fileType = ext === 'docx' ? 'DOCX' : ext === 'doc' ? 'DOC' : 'PDF';
+  const canonicalMime =
+    ext === 'docx'
+      ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      : ext === 'doc'
+        ? 'application/msword'
+        : 'application/pdf';
   const sizeKB = Math.max(1, Math.round(file.size / 1024));
   const size = sizeKB >= 1024 ? `${(sizeKB / 1024).toFixed(1)} MB` : `${sizeKB} KB`;
+
+  let storageFailureReason = '';
 
   // 1. Coba unggah ke bucket Supabase Storage 'publications' jika tersedia
   if (supabase) {
@@ -136,7 +144,7 @@ export async function uploadPublicationFile(file: File): Promise<{
         .from('publications')
         .upload(storagePath, file, {
           upsert: false,
-          contentType: file.type || 'application/pdf',
+          contentType: file.type || canonicalMime,
         });
 
       if (!uploadError) {
@@ -151,23 +159,30 @@ export async function uploadPublicationFile(file: File): Promise<{
             storageUsed: true,
           };
         }
+      } else {
+        storageFailureReason = uploadError.message;
       }
-    } catch {
-      // Lanjutkan ke fallback inline data URL bila bucket belum dibuat
+    } catch (err) {
+      storageFailureReason = err instanceof Error ? err.message : String(err);
     }
   }
 
   // 2. Fallback aman ke inline data URL (maks 3 MB agar muat di database & localStorage)
   const MAX_INLINE_BYTES = 3 * 1024 * 1024;
   if (file.size > MAX_INLINE_BYTES) {
+    const detail = storageFailureReason ? ` (Storage: ${storageFailureReason})` : '';
     throw new Error(
-      `Ukuran berkas (${size}) terlalu besar untuk disimpan langsung ke database (maks. 3 MB). Silakan kompres PDF menjadi <= 3 MB, atau unggah ke Google Drive / cloud lalu tempel tautan HTTPS-nya.`
+      `Ukuran berkas (${size}) melebihi batas simpan langsung 3 MB${detail}. Aktifkan bucket Storage 'publications' di Supabase (lihat skrip SQL di panduan), kompres PDF <= 3 MB, atau unggah ke Google Drive lalu tempel tautan HTTPS-nya.`
     );
   }
 
   const media = await processMediaFile(file);
+  const normalizedDataUrl = media.dataUrl.replace(
+    /^data:[^;]*;base64,/i,
+    `data:${canonicalMime};base64,`
+  );
   return {
-    url: media.dataUrl,
+    url: normalizedDataUrl,
     size: media.size,
     fileType,
     storageUsed: false,
@@ -882,7 +897,7 @@ export class SupabaseContentRepository implements ContentRepository {
           status: item.status || 'published',
         },
       ])
-      .select()
+      .select('id, title, slug, description, file_size, file_type, category, published_at, status')
       .single();
 
     if (error || !data) {
@@ -894,7 +909,7 @@ export class SupabaseContentRepository implements ContentRepository {
       title: data.title,
       slug: data.slug,
       description: data.description,
-      documentUrl: data.document_url,
+      documentUrl: item.documentUrl,
       fileSize: data.file_size,
       fileType: data.file_type,
       category: data.category,
@@ -936,7 +951,7 @@ export class SupabaseContentRepository implements ContentRepository {
       .from('publications')
       .update(updatePayload)
       .eq('id', id)
-      .select()
+      .select('id, title, slug, description, file_size, file_type, category, published_at, status')
       .single();
 
     if (error || !data) {
@@ -948,7 +963,7 @@ export class SupabaseContentRepository implements ContentRepository {
       title: data.title,
       slug: data.slug,
       description: data.description,
-      documentUrl: data.document_url,
+      documentUrl: item.documentUrl ?? '',
       fileSize: data.file_size,
       fileType: data.file_type,
       category: data.category,
