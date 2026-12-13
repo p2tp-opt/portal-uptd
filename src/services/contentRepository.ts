@@ -25,6 +25,7 @@ import {
 import { defaultSiteSettings } from '../data/defaultSiteSettings';
 import { defaultServices } from '../data/defaultServices';
 import { defaultProfileDetail } from '../data/defaultProfileDetail';
+import { normalizeThemeSettings } from '../utils/theme';
 import { supabase } from './supabaseClient';
 
 export interface ContentRepository {
@@ -330,7 +331,12 @@ export class LocalStorageContentRepository implements ContentRepository {
   }
 
   getSiteSettingsSync(): SiteSettings {
-    return this.getStorage<SiteSettings>(STORAGE_KEYS.SITE_SETTINGS, defaultSiteSettings);
+    const stored = this.getStorage<Partial<SiteSettings>>(STORAGE_KEYS.SITE_SETTINGS, defaultSiteSettings);
+    return {
+      ...defaultSiteSettings,
+      ...stored,
+      theme: normalizeThemeSettings(stored.theme),
+    };
   }
 
   async getProfile(): Promise<ProfileContact> {
@@ -376,12 +382,13 @@ export class LocalStorageContentRepository implements ContentRepository {
   }
 
   async getSiteSettings(): Promise<SiteSettings> {
-    return this.getStorage<SiteSettings>(STORAGE_KEYS.SITE_SETTINGS, defaultSiteSettings);
+    return this.getSiteSettingsSync();
   }
 
   async updateSiteSettings(settings: Partial<SiteSettings>): Promise<SiteSettings> {
     const current = await this.getSiteSettings();
     const updated: SiteSettings = {
+      theme: normalizeThemeSettings({ ...current.theme, ...(settings.theme || {}) }),
       header: { ...current.header, ...(settings.header || {}) },
       navbar: { ...current.navbar, ...(settings.navbar || {}) },
       hero: { ...current.hero, ...(settings.hero || {}) },
@@ -1011,6 +1018,7 @@ export class SupabaseContentRepository implements ContentRepository {
         socialLinks = Array.isArray(data.social_links.links) ? data.social_links.links : [];
         if (data.social_links.siteSettings) {
           siteSettings = {
+            theme: normalizeThemeSettings(data.social_links.siteSettings.theme),
             header: { ...defaultSiteSettings.header, ...(data.social_links.siteSettings.header || {}) },
             navbar: { ...defaultSiteSettings.navbar, ...(data.social_links.siteSettings.navbar || {}) },
             hero: { ...defaultSiteSettings.hero, ...(data.social_links.siteSettings.hero || {}) },
@@ -1120,6 +1128,7 @@ export class SupabaseContentRepository implements ContentRepository {
   async updateSiteSettings(settings: Partial<SiteSettings>): Promise<SiteSettings> {
     const current = await this.getSiteSettings();
     const updatedSettings: SiteSettings = {
+      theme: normalizeThemeSettings({ ...current.theme, ...(settings.theme || {}) }),
       header: { ...current.header, ...(settings.header || {}) },
       navbar: { ...current.navbar, ...(settings.navbar || {}) },
       hero: { ...current.hero, ...(settings.hero || {}) },

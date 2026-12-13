@@ -3,10 +3,17 @@ import { Outlet } from 'react-router-dom';
 import { Header } from './Header';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
+import { useSiteContext } from '../../context/useSiteContext';
+import { normalizeThemeSettings, shouldShowPatternInArea } from '../../utils/theme';
+import { PatternOverlay } from '../common/PatternOverlay';
 
 export const Layout: React.FC = () => {
+  const { siteSettings } = useSiteContext();
+  const theme = normalizeThemeSettings(siteSettings.theme);
+  const showPagePattern = shouldShowPatternInArea('page', theme.patternType, theme.patternScope);
+
   return (
-    <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+    <div className="min-h-screen flex flex-col bg-surface text-on-surface relative">
       {/* Skip to Content Link (A11y WCAG AA) */}
       <a
         href="#main-content"
@@ -18,8 +25,17 @@ export const Layout: React.FC = () => {
       <Header />
       <Navbar />
 
-      <main id="main-content" className="flex-1 flex flex-col w-full focus:outline-none" tabIndex={-1}>
-        <Outlet />
+      <main id="main-content" className="flex-1 flex flex-col w-full focus:outline-none relative" tabIndex={-1}>
+        {showPagePattern && (
+          <PatternOverlay
+            patternType={theme.patternType}
+            opacity={Math.min(12, Math.max(5, Math.round(theme.patternOpacity * 0.65)))}
+            className="text-secondary z-0"
+          />
+        )}
+        <div className="relative z-10 flex-1 flex flex-col w-full">
+          <Outlet />
+        </div>
       </main>
 
       <Footer />

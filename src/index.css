@@ -2,6 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-primary: 0 54 41;
+  --color-primary-container: 27 77 62;
+  --color-primary-fixed: 184 240 216;
+  --color-secondary: 44 105 78;
+  --color-secondary-container: 213 242 227;
+  --color-on-secondary: 255 255 255;
+  --color-kaltim-gold: 233 168 37;
+  --color-gold-light: 253 246 231;
+  --color-tertiary: 64 42 0;
+  --color-tertiary-container: 93 63 0;
+  --color-tertiary-fixed: 255 222 171;
+  --color-tertiary-fixed-dim: 254 186 56;
+  --color-on-tertiary-fixed: 40 25 0;
+  --color-surface: 240 253 241;
+  --color-background: 240 253 241;
+  --color-surface-container-lowest: 255 255 255;
+  --color-surface-container-low: 234 247 236;
+  --color-surface-container: 228 241 230;
+  --color-surface-container-high: 223 235 224;
+  --color-on-surface: 19 30 23;
+  --color-on-surface-variant: 64 73 69;
+  --color-text-muted: 82 101 90;
+  --color-outline: 112 121 116;
+  --color-border-subtle: 226 232 228;
+  --color-on-primary: 255 255 255;
+  --color-on-primary-container: 138 189 169;
+  --color-badge-activity-bg: 236 253 245;
+  --color-badge-activity-text: 6 95 70;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;

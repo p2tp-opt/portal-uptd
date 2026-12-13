@@ -1,9 +1,10 @@
 // src/context/SiteProvider.tsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import { ProfileContact, SiteSettings, ServiceItem, ProfileDetail } from '../types/content';
 import { contentRepository } from '../services/contentRepository';
 import { defaultServices } from '../data/defaultServices';
 import { defaultProfileDetail } from '../data/defaultProfileDetail';
+import { applyThemeToDocument } from '../utils/theme';
 import { SiteContext } from './site-context';
 
 export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -22,6 +23,11 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return p.profileDetail || defaultProfileDetail;
   });
   const [loading, setLoading] = useState(false);
+
+  // Terapkan CSS variables tema secara sinkron agar tidak terjadi kedipan warna bawaan
+  useLayoutEffect(() => {
+    applyThemeToDocument(siteSettings.theme);
+  }, [siteSettings.theme]);
 
   // Background Revalidation (Stale-While-Revalidate)
   const refreshSiteData = useCallback(async () => {

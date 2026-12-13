@@ -2,15 +2,26 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Phone, Mail, Clock, ChevronRight, ExternalLink, ShieldCheck, Video, Camera, MessageCircle } from 'lucide-react';
 import { useSiteContext } from '../../context/useSiteContext';
+import { normalizeThemeSettings, shouldShowPatternInArea } from '../../utils/theme';
+import { PatternOverlay } from '../common/PatternOverlay';
 
 export const Footer: React.FC = () => {
   const currentYear = new Date().getFullYear();
   const { profile, siteSettings } = useSiteContext();
   const footerSettings = siteSettings.footer;
+  const theme = normalizeThemeSettings(siteSettings.theme);
+  const showBannerPattern = shouldShowPatternInArea('banner', theme.patternType, theme.patternScope);
 
   return (
-    <footer className="w-full bg-primary text-on-primary">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+    <footer className="w-full bg-primary text-on-primary relative overflow-hidden">
+      {showBannerPattern && (
+        <PatternOverlay
+          patternType={theme.patternType}
+          opacity={Math.min(14, Math.max(5, Math.round(theme.patternOpacity * 0.7)))}
+          className="text-tertiary-fixed"
+        />
+      )}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 relative z-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
           {/* Kolom 1: Profil Singkat & Logo */}
           <div className="flex flex-col gap-4">

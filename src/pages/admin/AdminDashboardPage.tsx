@@ -68,7 +68,7 @@ export const AdminDashboardPage: React.FC = () => {
       </div>
 
       {/* Status Basis Data & Integrasi Supabase Cloud */}
-      <div className="p-4 rounded-xl bg-badge-activity-bg text-badge-activity-text border border-green-300 flex items-start gap-3">
+      <div className="p-4 rounded-xl bg-badge-activity-bg text-badge-activity-text border border-secondary/30 flex items-start gap-3">
         <div className="p-2 rounded-lg bg-secondary text-on-secondary flex-shrink-0 mt-0.5">
           <Cloud className="w-4 h-4 text-kaltim-gold" />
         </div>

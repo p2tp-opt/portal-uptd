@@ -3,18 +3,30 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, Bell, BookOpen, Phone, MessageSquare, Clock, ShieldAlert } from 'lucide-react';
 import { useSiteContext } from '../../context/useSiteContext';
 import { defaultSiteSettings } from '../../data/defaultSiteSettings';
+import { normalizeThemeSettings, shouldShowPatternInArea } from '../../utils/theme';
+import { PatternOverlay } from '../common/PatternOverlay';
 import { SampleBadge } from '../common/SampleBadge';
 
 export const Sidebar: React.FC = () => {
   const { siteSettings } = useSiteContext();
   const sidebarSettings = siteSettings.sidebar || defaultSiteSettings.sidebar;
+  const theme = normalizeThemeSettings(siteSettings.theme);
+  const showBannerPattern = shouldShowPatternInArea('banner', theme.patternType, theme.patternScope);
 
   return (
     <aside aria-label="Sidebar Informasi Pelayanan" className="flex flex-col gap-6">
       {/* WIDGET 1: Peringatan Dini & Status Cuaca OPT Dinamis */}
       <div className="bg-gradient-to-br from-primary to-primary-container text-on-primary rounded-2xl p-6 shadow-md border border-secondary/50 relative overflow-hidden">
+        {showBannerPattern && (
+          <PatternOverlay
+            patternType={theme.patternType}
+            opacity={theme.patternOpacity}
+            className="text-tertiary-fixed"
+          />
+        )}
         <div className="absolute -right-6 -bottom-6 w-32 h-32 bg-kaltim-gold/15 rounded-full blur-xl pointer-events-none" />
 
+        <div className="relative z-10">
         <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
           <span className="inline-flex items-center gap-1.5 bg-badge-opt-bg text-badge-opt-text text-xs font-heading font-bold px-3 py-1 rounded-full shadow-sm">
             <AlertTriangle className="w-3.5 h-3.5" />
@@ -55,6 +67,7 @@ export const Sidebar: React.FC = () => {
           <ShieldAlert className="w-4 h-4" />
           <span>{sidebarSettings.alertCtaText || 'Informasi Kontak Petugas Wilayah'}</span>
         </Link>
+        </div>
       </div>
 
       {/* WIDGET 2: Agenda Singkat */}

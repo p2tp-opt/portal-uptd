@@ -15,7 +15,39 @@ export interface StatItem {
   sublabel: string;
 }
 
+export type ThemePresetId =
+  | 'hijau-perkebunan'
+  | 'biru-samudra'
+  | 'teal-botani'
+  | 'coklat-bumi'
+  | 'ungu-royal'
+  | 'merah-borneo'
+  | 'kustom';
+
+export type PatternType =
+  | 'none'
+  | 'botanical-leaf'
+  | 'kalimantan-dayak'
+  | 'topography'
+  | 'hex-bio'
+  | 'dot-grid';
+
+export type PatternScope = 'banner-only' | 'all-sections' | 'hero-only';
+
+export interface ThemeSettings {
+  presetId: ThemePresetId;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  surfaceColor: string;
+  patternType: PatternType;
+  patternScope: PatternScope;
+  patternOpacity: number;
+  showVectorAccents: boolean;
+}
+
 export interface SiteSettings {
+  theme: ThemeSettings;
   header: {
     topNotice: string;
     hotlineTag: string;

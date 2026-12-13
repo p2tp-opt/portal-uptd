@@ -2,18 +2,27 @@ import React from 'react';
 import { Quote, User } from 'lucide-react';
 import { useSiteContext } from '../../context/useSiteContext';
 import { defaultSiteSettings } from '../../data/defaultSiteSettings';
+import { normalizeThemeSettings } from '../../utils/theme';
+import { VectorAccent } from '../common/PatternOverlay';
 
 export const WelcomeSection: React.FC = () => {
   const { siteSettings } = useSiteContext();
   const welcome = siteSettings.welcome || defaultSiteSettings.welcome;
+  const theme = normalizeThemeSettings(siteSettings.theme);
 
   return (
     <section className="bg-surface-container-lowest rounded-2xl p-6 sm:p-8 shadow-sm border border-border-subtle flex flex-col sm:flex-row gap-6 items-center sm:items-start relative overflow-hidden">
-      {/* Background Glow Ringan */}
+      {/* Background Glow Ringan & Vektor */}
       <div className="absolute -right-8 -bottom-8 w-44 h-44 rounded-full bg-secondary/10 pointer-events-none blur-2xl" />
+      {theme.showVectorAccents && (
+        <VectorAccent
+          variant="botanical-corner"
+          className="absolute -right-4 -bottom-4 w-36 h-36 text-secondary/10"
+        />
+      )}
 
       {/* Avatar/Foto Pejabat Dinamis */}
-      <div className="flex-shrink-0 flex flex-col items-center">
+      <div className="flex-shrink-0 flex flex-col items-center relative z-10">
         <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden shadow-md bg-surface-container-high border-2 border-border-subtle flex flex-col items-center justify-center text-text-muted relative">
           {welcome.leaderPhoto ? (
             <img
@@ -36,7 +45,7 @@ export const WelcomeSection: React.FC = () => {
       </div>
 
       {/* Teks Sambutan Dinamis */}
-      <div className="flex flex-col gap-2 min-w-0 text-center sm:text-left">
+      <div className="flex flex-col gap-2 min-w-0 text-center sm:text-left relative z-10">
         <div className="flex items-center justify-center sm:justify-start gap-2">
           <Quote className="w-5 h-5 text-kaltim-gold" />
           <span className="text-xs uppercase font-heading font-bold text-tertiary-container tracking-wider">

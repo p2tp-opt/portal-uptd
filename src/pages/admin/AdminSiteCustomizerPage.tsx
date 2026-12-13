@@ -15,18 +15,21 @@ import {
   RefreshCw,
   Cloud,
   Upload,
+  Palette,
 } from 'lucide-react';
 import { SiteSettings, SlideItem } from '../../types/siteSettings';
 import { contentRepository } from '../../services/contentRepository';
 import { useSiteContext } from '../../context/useSiteContext';
 import { processImageFile } from '../../utils/fileUpload';
+import { applyThemeToDocument, defaultThemeSettings } from '../../utils/theme';
+import { ThemeCustomizerPanel } from '../../components/admin/ThemeCustomizerPanel';
 
 export const AdminSiteCustomizerPage: React.FC = () => {
   const { siteSettings, updateSiteSettings } = useSiteContext();
   const [settings, setSettings] = useState<SiteSettings>(siteSettings);
   const [activeTab, setActiveTab] = useState<
-    'header-navbar' | 'hero' | 'content' | 'sidebar' | 'agenda-pub' | 'media' | 'footer'
-  >('hero');
+    'theme' | 'header-navbar' | 'hero' | 'content' | 'sidebar' | 'agenda-pub' | 'media' | 'footer'
+  >('theme');
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const leaderPhotoInputRef = useRef<HTMLInputElement>(null);
@@ -36,6 +39,17 @@ export const AdminSiteCustomizerPage: React.FC = () => {
       setSettings(data);
     });
   }, []);
+
+  // Pratinjau tema secara langsung saat admin mengubah warna/corak, lalu kembalikan jika keluar tanpa menyimpan
+  useEffect(() => {
+    applyThemeToDocument(settings.theme);
+  }, [settings.theme]);
+
+  useEffect(() => {
+    return () => {
+      applyThemeToDocument(siteSettings.theme);
+    };
+  }, [siteSettings.theme]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,7 +139,7 @@ export const AdminSiteCustomizerPage: React.FC = () => {
             Pengaturan Tampilan & Konten Website
           </h1>
           <p className="text-xs text-text-muted mt-0.5">
-            Ubah seluruh elemen teks, banner hero slider, sambutan, sidebar, agenda & publikasi, hingga footer secara langsung.
+            Ubah tema warna dominan, corak vektor latar, banner hero slider, sambutan, sidebar, agenda &amp; publikasi, hingga footer secara langsung.
           </p>
         </div>
 
@@ -150,7 +164,7 @@ export const AdminSiteCustomizerPage: React.FC = () => {
       </div>
 
       {saveSuccess && (
-        <div className="p-4 rounded-xl bg-badge-activity-bg text-badge-activity-text text-xs flex items-center gap-2 border border-green-300 animate-fadeIn">
+        <div className="p-4 rounded-xl bg-badge-activity-bg text-badge-activity-text text-xs flex items-center gap-2 border border-secondary/30 animate-fadeIn">
           <CheckCircle className="w-4 h-4 flex-shrink-0" />
           <span className="font-heading font-bold">
             Seluruh perubahan tampilan dan konten berhasil disimpan ke Supabase Cloud! Semua perangkat (laptop, smartphone, tablet) langsung melihat pembaruan ini secara serentak.
@@ -160,6 +174,19 @@ export const AdminSiteCustomizerPage: React.FC = () => {
 
       {/* Tabs Navigasi */}
       <div className="flex items-center gap-1 border-b border-border-subtle overflow-x-auto pb-px text-xs font-heading font-semibold">
+        <button
+          type="button"
+          onClick={() => setActiveTab('theme')}
+          className={`px-4 py-2.5 rounded-t-xl transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
+            activeTab === 'theme'
+              ? 'border-kaltim-gold text-primary bg-surface-container-lowest font-bold shadow-xs'
+              : 'border-transparent text-text-muted hover:text-on-surface'
+          }`}
+        >
+          <Palette className="w-4 h-4 text-secondary" />
+          <span>Tema Warna &amp; Corak</span>
+        </button>
+
         <button
           type="button"
           onClick={() => setActiveTab('hero')}
@@ -254,6 +281,21 @@ export const AdminSiteCustomizerPage: React.FC = () => {
 
       {/* Form Editor Tabbed */}
       <form onSubmit={handleSave} className="bg-surface-container-lowest p-6 sm:p-8 rounded-3xl border border-border-subtle shadow-sm flex flex-col gap-6 text-xs">
+        {/* ========================================================================= */}
+        {/* TAB 0: TEMA WARNA & CORAK VEKTOR */}
+        {/* ========================================================================= */}
+        {activeTab === 'theme' && (
+          <ThemeCustomizerPanel
+            theme={settings.theme || defaultThemeSettings}
+            onChange={(nextTheme) =>
+              setSettings({
+                ...settings,
+                theme: nextTheme,
+              })
+            }
+          />
+        )}
+
         {/* ========================================================================= */}
         {/* TAB 1: HERO BANNER & SLIDER */}
         {/* ========================================================================= */}

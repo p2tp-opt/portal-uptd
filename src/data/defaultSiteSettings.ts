@@ -1,7 +1,9 @@
 // src/data/defaultSiteSettings.ts
 import { SiteSettings } from '../types/siteSettings';
+import { defaultThemeSettings } from '../utils/theme';
 
 export const defaultSiteSettings: SiteSettings = {
+  theme: defaultThemeSettings,
   header: {
     topNotice: 'Portal Resmi Informasi UPTD Pengembangan Perlindungan Tanaman Perkebunan Kaltim',
     hotlineTag: 'Siaga Pengamatan OPT',

@@ -3,10 +3,14 @@ import { ArrowLeft, ArrowRight, Play, Pause, ShieldCheck, BookOpen } from 'lucid
 import { Link } from 'react-router-dom';
 import { useSiteContext } from '../../context/useSiteContext';
 import { defaultSiteSettings } from '../../data/defaultSiteSettings';
+import { normalizeThemeSettings, shouldShowPatternInArea } from '../../utils/theme';
+import { PatternOverlay, VectorAccent } from '../common/PatternOverlay';
 
 export const HeroSlider: React.FC = () => {
   const { siteSettings } = useSiteContext();
   const heroSettings = siteSettings.hero || defaultSiteSettings.hero;
+  const theme = normalizeThemeSettings(siteSettings.theme);
+  const showHeroPattern = shouldShowPatternInArea('hero', theme.patternType, theme.patternScope);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
 
@@ -52,6 +56,24 @@ export const HeroSlider: React.FC = () => {
         <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary/85 to-primary/40" />
         <div className="absolute inset-0 bg-gradient-to-t from-primary/90 via-transparent to-primary/30" />
       </div>
+
+      {/* Lapisan Corak Vektor & Ornamen Hero Dinamis */}
+      {showHeroPattern && (
+        <PatternOverlay
+          patternType={theme.patternType}
+          opacity={theme.patternOpacity}
+          className="text-tertiary-fixed z-[1]"
+        />
+      )}
+      {theme.showVectorAccents && (
+        <>
+          <VectorAccent
+            variant="botanical-corner"
+            className="hidden md:block absolute right-6 top-6 w-52 h-52 text-kaltim-gold/15 z-[1]"
+          />
+          <VectorAccent variant="hero-wave" className="z-[1]" />
+        </>
+      )}
 
       {/* Konten Hero */}
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24 w-full">

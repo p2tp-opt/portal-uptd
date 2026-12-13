@@ -6,11 +6,15 @@ import { contentRepository } from '../../services/contentRepository';
 import { useSiteContext } from '../../context/useSiteContext';
 import { defaultSiteSettings } from '../../data/defaultSiteSettings';
 import { formatDateWITA } from '../../utils/date';
+import { normalizeThemeSettings, shouldShowPatternInArea } from '../../utils/theme';
+import { PatternOverlay } from '../common/PatternOverlay';
 import { SampleBadge } from '../common/SampleBadge';
 
 export const GallerySection: React.FC = () => {
   const { siteSettings } = useSiteContext();
   const gallerySettings = siteSettings.gallerySection || defaultSiteSettings.gallerySection;
+  const theme = normalizeThemeSettings(siteSettings.theme);
+  const showBannerPattern = shouldShowPatternInArea('banner', theme.patternType, theme.patternScope);
   const [photos, setPhotos] = useState<Photo[]>([]);
 
   useEffect(() => {
@@ -18,8 +22,15 @@ export const GallerySection: React.FC = () => {
   }, []);
 
   return (
-    <section className="bg-surface-container-low py-12 lg:py-16 w-full border-y border-border-subtle">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-8">
+    <section className="bg-surface-container-low py-12 lg:py-16 w-full border-y border-border-subtle relative overflow-hidden">
+      {showBannerPattern && (
+        <PatternOverlay
+          patternType={theme.patternType}
+          opacity={Math.min(12, Math.max(5, Math.round(theme.patternOpacity * 0.65)))}
+          className="text-secondary"
+        />
+      )}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-8 relative z-10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-1.5 text-secondary font-heading text-xs uppercase tracking-wider font-bold mb-1">
