@@ -18,6 +18,8 @@ export const Footer: React.FC = () => {
         <PatternOverlay
           patternType={theme.patternType}
           opacity={Math.min(14, Math.max(5, Math.round(theme.patternOpacity * 0.7)))}
+          customUrl={theme.customPatternUrl}
+          customSize={theme.customPatternSize}
           className="text-tertiary-fixed"
         />
       )}

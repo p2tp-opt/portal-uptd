@@ -43,6 +43,45 @@ export function processImageFile(file: File, maxWidth = 1600, quality = 0.85): P
   });
 }
 
+export function processPatternImageFile(file: File, maxWidth = 480): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) {
+      reject(new Error('Berkas harus berupa gambar motif (SVG, PNG, WEBP).'));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca berkas.'));
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      const img = new window.Image();
+      img.onerror = () => reject(new Error('Format gambar motif tidak valid.'));
+      img.onload = () => {
+        let width = img.width;
+        let height = img.height;
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        // Pertahankan transparansi dengan format PNG/WEBP
+        const outputType = file.type === 'image/webp' ? 'image/webp' : 'image/png';
+        resolve(canvas.toDataURL(outputType, 0.9));
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function processMediaFile(file: File): Promise<{ dataUrl: string; name: string; size: string; type: string }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

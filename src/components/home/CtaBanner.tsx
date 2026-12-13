@@ -17,6 +17,8 @@ export const CtaBanner: React.FC = () => {
           <PatternOverlay
             patternType={theme.patternType}
             opacity={theme.patternOpacity}
+            customUrl={theme.customPatternUrl}
+            customSize={theme.customPatternSize}
             className="text-tertiary-fixed"
           />
         )}

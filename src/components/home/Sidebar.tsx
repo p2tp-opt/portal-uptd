@@ -21,6 +21,8 @@ export const Sidebar: React.FC = () => {
           <PatternOverlay
             patternType={theme.patternType}
             opacity={theme.patternOpacity}
+            customUrl={theme.customPatternUrl}
+            customSize={theme.customPatternSize}
             className="text-tertiary-fixed"
           />
         )}

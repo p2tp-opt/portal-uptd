@@ -27,6 +27,8 @@ export const GallerySection: React.FC = () => {
         <PatternOverlay
           patternType={theme.patternType}
           opacity={Math.min(12, Math.max(5, Math.round(theme.patternOpacity * 0.65)))}
+          customUrl={theme.customPatternUrl}
+          customSize={theme.customPatternSize}
           className="text-secondary"
         />
       )}

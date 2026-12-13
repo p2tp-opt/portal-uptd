@@ -28,9 +28,11 @@ export type PatternType =
   | 'none'
   | 'botanical-leaf'
   | 'kalimantan-dayak'
+  | 'mega-mendung'
   | 'topography'
   | 'hex-bio'
-  | 'dot-grid';
+  | 'dot-grid'
+  | 'custom-vector';
 
 export type PatternScope = 'banner-only' | 'all-sections' | 'hero-only';
 
@@ -44,6 +46,8 @@ export interface ThemeSettings {
   patternScope: PatternScope;
   patternOpacity: number;
   showVectorAccents: boolean;
+  customPatternUrl: string;
+  customPatternSize: number;
 }
 
 export interface SiteSettings {

@@ -1,14 +1,27 @@
-import React from 'react';
-import { Check, Palette, RotateCcw, Sparkles, SlidersHorizontal, Eye } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import {
+  Check,
+  Palette,
+  RotateCcw,
+  Sparkles,
+  SlidersHorizontal,
+  Eye,
+  Upload,
+  Trash2,
+  AlertCircle,
+} from 'lucide-react';
 import { PatternScope, PatternType, ThemeSettings } from '../../types/siteSettings';
 import {
   PATTERN_OPTIONS,
   THEME_PRESETS,
   buildThemeCssVars,
   defaultThemeSettings,
+  isSafePatternUrl,
   isValidHex,
   normalizeThemeSettings,
+  sanitizeSvgToDataUrl,
 } from '../../utils/theme';
+import { processPatternImageFile } from '../../utils/fileUpload';
 import { PatternOverlay, VectorAccent } from '../common/PatternOverlay';
 
 interface ThemeCustomizerPanelProps {
@@ -37,6 +50,8 @@ const SCOPE_OPTIONS: { id: PatternScope; label: string; hint: string }[] = [
 export const ThemeCustomizerPanel: React.FC<ThemeCustomizerPanelProps> = ({ theme, onChange }) => {
   const normalized = normalizeThemeSettings(theme);
   const previewCssVars = buildThemeCssVars(normalized) as React.CSSProperties;
+  const vectorInputRef = useRef<HTMLInputElement>(null);
+  const [uploadError, setUploadError] = useState('');
 
   const handleSelectPreset = (presetId: (typeof THEME_PRESETS)[number]['id']) => {
     const preset = THEME_PRESETS.find((p) => p.id === presetId);
@@ -63,13 +78,59 @@ export const ThemeCustomizerPanel: React.FC<ThemeCustomizerPanelProps> = ({ them
   };
 
   const handlePatternChange = (patternType: PatternType) => {
+    setUploadError('');
     onChange({
       ...normalized,
       patternType,
     });
   };
 
+  const handleVectorFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadError('');
+    const isSvg = file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
+
+    try {
+      if (isSvg) {
+        if (file.size > 250 * 1024) {
+          setUploadError('Ukuran file SVG maksimal 250 KB agar loading website tetap ringan.');
+          return;
+        }
+        const text = await file.text();
+        const safeUrl = sanitizeSvgToDataUrl(text);
+        onChange({
+          ...normalized,
+          patternType: 'custom-vector',
+          customPatternUrl: safeUrl,
+        });
+        return;
+      }
+
+      if (file.type === 'image/png' || file.type === 'image/webp' || file.type === 'image/jpeg') {
+        if (file.size > 2 * 1024 * 1024) {
+          setUploadError('Ukuran file gambar maksimal 2 MB.');
+          return;
+        }
+        const dataUrl = await processPatternImageFile(file, 480);
+        onChange({
+          ...normalized,
+          patternType: 'custom-vector',
+          customPatternUrl: dataUrl,
+        });
+        return;
+      }
+
+      setUploadError('Format berkas tidak didukung. Gunakan file .svg, .png, atau .webp.');
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Gagal memproses file vektor.');
+    }
+  };
+
   const handleResetTheme = () => {
+    setUploadError('');
     onChange({ ...defaultThemeSettings });
   };
 
@@ -79,10 +140,10 @@ export const ThemeCustomizerPanel: React.FC<ThemeCustomizerPanelProps> = ({ them
       <div className="border-b border-border-subtle pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-heading font-bold text-primary">
-            Tema Warna & Corak Vektor Website
+            Tema Warna &amp; Corak Vektor Website
           </h2>
           <p className="text-[11px] text-text-muted">
-            Ubah dominasi warna website (misal dari hijau ke biru, teal, maroon, atau warna pilihan sendiri) serta tambahkan corak vektor yang menarik.
+            Ubah dominasi warna website (misal dari hijau ke biru, teal, maroon, atau warna pilihan sendiri) serta pilih corak Dayak, Mega Mendung, atau upload vektor sendiri.
           </p>
         </div>
 
@@ -116,6 +177,8 @@ export const ThemeCustomizerPanel: React.FC<ThemeCustomizerPanelProps> = ({ them
             <PatternOverlay
               patternType={normalized.patternType}
               opacity={Math.min(12, Math.max(5, Math.round(normalized.patternOpacity * 0.65)))}
+              customUrl={normalized.customPatternUrl}
+              customSize={normalized.customPatternSize}
               className="text-secondary"
             />
           )}
@@ -145,6 +208,8 @@ export const ThemeCustomizerPanel: React.FC<ThemeCustomizerPanelProps> = ({ them
               <PatternOverlay
                 patternType={normalized.patternType}
                 opacity={normalized.patternOpacity}
+                customUrl={normalized.customPatternUrl}
+                customSize={normalized.customPatternSize}
                 className="text-tertiary-fixed"
               />
             )}
@@ -200,6 +265,8 @@ export const ThemeCustomizerPanel: React.FC<ThemeCustomizerPanelProps> = ({ them
                 <PatternOverlay
                   patternType={normalized.patternType}
                   opacity={normalized.patternOpacity}
+                  customUrl={normalized.customPatternUrl}
+                  customSize={normalized.customPatternSize}
                   className="text-tertiary-fixed"
                 />
               )}
@@ -363,11 +430,11 @@ export const ThemeCustomizerPanel: React.FC<ThemeCustomizerPanelProps> = ({ them
             <span>3. Corak &amp; Ornamen Vektor Latar</span>
           </span>
           <p className="text-[11px] text-text-muted mt-0.5">
-            Tambahkan motif vektor ringan bertema perkebunan, etnik Kalimantan, atau geometris modern.
+            Pilih ornamen Dayak Kalimantan Timur, Mega Mendung, flora tropis, atau unggah file vektor (`.svg`, `.png`, `.webp`) sendiri.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {PATTERN_OPTIONS.map((opt) => {
             const isSelected = normalized.patternType === opt.id;
             return (
@@ -386,10 +453,19 @@ export const ThemeCustomizerPanel: React.FC<ThemeCustomizerPanelProps> = ({ them
                     <span className="text-[10px] font-heading font-semibold text-on-primary-container">
                       Tanpa Corak (Polos)
                     </span>
+                  ) : opt.id === 'custom-vector' && !isSafePatternUrl(normalized.customPatternUrl) ? (
+                    <div className="flex flex-col items-center gap-1 text-tertiary-fixed">
+                      <Upload className="w-4 h-4" />
+                      <span className="text-[10px] font-heading font-semibold">
+                        Upload .SVG / .PNG
+                      </span>
+                    </div>
                   ) : (
                     <PatternOverlay
                       patternType={opt.id}
-                      opacity={26}
+                      opacity={opt.id === 'custom-vector' ? 35 : 28}
+                      customUrl={normalized.customPatternUrl}
+                      customSize={Math.min(96, normalized.customPatternSize)}
                       className="text-tertiary-fixed"
                     />
                   )}
@@ -409,6 +485,125 @@ export const ThemeCustomizerPanel: React.FC<ThemeCustomizerPanelProps> = ({ them
             );
           })}
         </div>
+
+        {/* Panel Upload Vektor Kustom */}
+        {normalized.patternType === 'custom-vector' && (
+          <div className="p-4 sm:p-5 rounded-2xl bg-surface-container-low border border-kaltim-gold/60 flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-heading font-bold text-xs text-primary">
+                  Unggah atau Tempel Tautan Vektor / Motif Kustom
+                </h3>
+                <p className="text-[11px] text-text-muted mt-0.5">
+                  Mendukung berkas vektor <span className="font-mono font-bold">.svg</span> (maks. 250 KB, otomatis disanitasi) atau motif transparan <span className="font-mono font-bold">.png / .webp</span> (maks. 2 MB).
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <input
+                  ref={vectorInputRef}
+                  type="file"
+                  accept=".svg,image/svg+xml,image/png,image/webp"
+                  onChange={handleVectorFileUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => vectorInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-secondary hover:bg-primary text-on-secondary font-heading font-bold text-xs transition-colors shadow-xs"
+                >
+                  <Upload className="w-3.5 h-3.5 text-kaltim-gold" />
+                  <span>Pilih File Vektor</span>
+                </button>
+                {normalized.customPatternUrl && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChange({
+                        ...normalized,
+                        customPatternUrl: '',
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-surface-container-lowest hover:bg-red-50 text-error border border-border-subtle font-heading font-bold text-xs transition-colors"
+                    title="Hapus vektor kustom"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Hapus</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {uploadError && (
+              <div className="p-3 rounded-xl bg-badge-opt-bg text-badge-opt-text text-xs flex items-center gap-2 border border-red-200">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{uploadError}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="custom-pattern-url"
+                  className="font-heading font-bold text-[11px] text-on-surface"
+                >
+                  Atau Masukkan URL Gambar / SVG (HTTPS)
+                </label>
+                <input
+                  id="custom-pattern-url"
+                  type="text"
+                  value={theme.customPatternUrl ?? ''}
+                  onChange={(e) => {
+                    setUploadError('');
+                    onChange({
+                      ...normalized,
+                      patternType: 'custom-vector',
+                      customPatternUrl: e.target.value,
+                    });
+                  }}
+                  placeholder="https://... atau unggah file lewat tombol Pilih File Vektor"
+                  className="w-full px-3 py-2 bg-surface-container-lowest rounded-xl border border-border-subtle text-xs font-mono"
+                />
+                {theme.customPatternUrl && !isSafePatternUrl(theme.customPatternUrl) && (
+                  <span className="text-[10px] text-error font-semibold">
+                    URL harus diawali https:// atau berasal dari unggahan file vektor yang valid.
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-col justify-center gap-2">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="custom-pattern-size"
+                    className="font-heading font-bold text-[11px] text-on-surface"
+                  >
+                    Ukuran Pengulangan Motif (Tile Size)
+                  </label>
+                  <span className="px-2 py-0.5 rounded-md bg-primary text-on-primary font-mono text-[11px] font-bold">
+                    {normalized.customPatternSize}px
+                  </span>
+                </div>
+                <input
+                  id="custom-pattern-size"
+                  type="range"
+                  min={48}
+                  max={260}
+                  step={4}
+                  value={normalized.customPatternSize}
+                  onChange={(e) =>
+                    onChange({ ...normalized, customPatternSize: Number(e.target.value) })
+                  }
+                  className="w-full accent-secondary cursor-pointer"
+                />
+                <div className="flex justify-between text-[10px] text-text-muted">
+                  <span>Rapat (48px)</span>
+                  <span>Sedang (120px)</span>
+                  <span>Besar (260px)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Pengaturan Lanjutan Corak & Vektor */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">

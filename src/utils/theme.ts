@@ -97,8 +97,13 @@ export const PATTERN_OPTIONS: PatternOption[] = [
   },
   {
     id: 'kalimantan-dayak',
-    name: 'Ornamen Etnik Kaltim',
-    description: 'Motif sulur dan ukiran geometris khas budaya Kalimantan Timur.',
+    name: 'Ornamen Dayak Kaltim',
+    description: 'Motif sulur pakis (kaluk) dan ukiran perisai khas Dayak Kalimantan Timur.',
+  },
+  {
+    id: 'mega-mendung',
+    name: 'Ornamen Mega Mendung',
+    description: 'Corak awan bergelombang berlapis khas batik Nusantara yang berwibawa.',
   },
   {
     id: 'topography',
@@ -115,6 +120,11 @@ export const PATTERN_OPTIONS: PatternOption[] = [
     name: 'Geometris Titik & Garis',
     description: 'Pola titik presisi dan garis diagonal modern yang ringan.',
   },
+  {
+    id: 'custom-vector',
+    name: 'Upload Vektor Sendiri',
+    description: 'Gunakan file vektor (.svg) atau gambar motif (.png/.webp) pilihan admin.',
+  },
 ];
 
 export const defaultThemeSettings: ThemeSettings = {
@@ -127,6 +137,8 @@ export const defaultThemeSettings: ThemeSettings = {
   patternScope: 'banner-only',
   patternOpacity: 14,
   showVectorAccents: true,
+  customPatternUrl: '',
+  customPatternSize: 120,
 };
 
 type RgbTuple = [number, number, number];
@@ -174,12 +186,88 @@ function getContrastInk(bg: RgbTuple): RgbTuple {
   return getRelativeLuminance(bg) > 0.36 ? [19, 30, 23] : [255, 255, 255];
 }
 
+export function isSafePatternUrl(url: string | undefined): url is string {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (/^https:\/\//i.test(trimmed)) return true;
+  return /^data:image\/(svg\+xml|png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed);
+}
+
+export function sanitizeSvgToDataUrl(svgText: string): string {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(svgText, 'image/svg+xml');
+  const parserError = doc.querySelector('parsererror');
+  const root = doc.documentElement;
+  if (parserError || !root || root.tagName.toLowerCase() !== 'svg') {
+    throw new Error('Berkas SVG tidak valid atau rusak.');
+  }
+
+  const forbiddenTags = new Set([
+    'script',
+    'foreignobject',
+    'iframe',
+    'object',
+    'embed',
+    'audio',
+    'video',
+    'link',
+    'meta',
+    'base',
+    'use',
+  ]);
+
+  const walk = (node: Element) => {
+    const children = Array.from(node.children);
+    for (const child of children) {
+      if (forbiddenTags.has(child.tagName.toLowerCase())) {
+        child.remove();
+        continue;
+      }
+      walk(child);
+    }
+
+    for (const attr of Array.from(node.attributes)) {
+      const name = attr.name.toLowerCase();
+      const val = attr.value.trim();
+      if (name.startsWith('on')) {
+        node.removeAttribute(attr.name);
+      } else if (
+        (name === 'href' || name === 'xlink:href' || name === 'src') &&
+        !val.startsWith('#')
+      ) {
+        node.removeAttribute(attr.name);
+      } else if (name === 'style' && /(javascript:|expression\s*\(|url\s*\()/i.test(val)) {
+        node.removeAttribute(attr.name);
+      }
+    }
+  };
+
+  walk(root);
+  if (!root.getAttribute('xmlns')) {
+    root.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  }
+
+  const serialized = new XMLSerializer().serializeToString(root);
+  const bytes = new TextEncoder().encode(serialized);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return `data:image/svg+xml;base64,${btoa(binary)}`;
+}
+
 export function normalizeThemeSettings(partial?: Partial<ThemeSettings> | null): ThemeSettings {
   const p = partial || {};
   const opacity =
     typeof p.patternOpacity === 'number' && !Number.isNaN(p.patternOpacity)
       ? Math.max(4, Math.min(35, Math.round(p.patternOpacity)))
       : defaultThemeSettings.patternOpacity;
+
+  const customSize =
+    typeof p.customPatternSize === 'number' && !Number.isNaN(p.customPatternSize)
+      ? Math.max(48, Math.min(280, Math.round(p.customPatternSize)))
+      : defaultThemeSettings.customPatternSize;
 
   return {
     presetId: p.presetId || defaultThemeSettings.presetId,
@@ -196,6 +284,8 @@ export function normalizeThemeSettings(partial?: Partial<ThemeSettings> | null):
       typeof p.showVectorAccents === 'boolean'
         ? p.showVectorAccents
         : defaultThemeSettings.showVectorAccents,
+    customPatternUrl: isSafePatternUrl(p.customPatternUrl) ? p.customPatternUrl.trim() : '',
+    customPatternSize: customSize,
   };
 }
 

@@ -19,7 +19,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 ## [Belum Dirilis]
 
 ### Ditambahkan
-- Menambahkan pengaturan tema warna website (6 preset palet warna + color picker kustom dengan penyesuaian kontras otomatis berbasis CSS variables) dan pilihan corak/vektor latar SVG (`Daun & Flora Tropis`, `Ornamen Etnik Kaltim`, `Kontur Peta Lahan`, `Kisi Lab Hayati`, `Geometris Titik & Garis`) lengkap dengan pratinjau langsung pada menu CMS `/admin/tampilan` (`ThemeCustomizerPanel.tsx`, `PatternOverlay.tsx`, `src/utils/theme.ts`).
+- Menambahkan pengaturan tema warna website (6 preset palet warna + color picker kustom dengan penyesuaian kontras otomatis berbasis CSS variables) dan pilihan corak/vektor latar SVG (`Daun & Flora Tropis`, `Ornamen Dayak Kaltim`, `Ornamen Mega Mendung`, `Kontur Peta Lahan`, `Kisi Lab Hayati`, `Geometris Titik & Garis`, serta fitur upload file vektor `.svg`/`.png`/`.webp` dengan sanitasi aman) lengkap dengan pratinjau langsung pada menu CMS `/admin/tampilan` (`ThemeCustomizerPanel.tsx`, `PatternOverlay.tsx`, `src/utils/theme.ts`).
 
 ### Diperbaiki
 - Memperbaiki embed video YouTube di beranda dan galeri melalui helper `src/utils/mediaUrl.ts` (`youtube-nocookie.com/embed/...`), validasi skema URL aman, atribut `sandbox`/`referrerPolicy`, serta dukungan `Escape` dan `role="dialog"` pada modal video.
