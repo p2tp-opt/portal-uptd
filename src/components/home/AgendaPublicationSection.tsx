@@ -6,6 +6,7 @@ import { contentRepository } from '../../services/contentRepository';
 import { useSiteContext } from '../../context/useSiteContext';
 import { defaultSiteSettings } from '../../data/defaultSiteSettings';
 import { formatDayMonthWITA } from '../../utils/date';
+import { isRealDocumentUrl, openOrDownloadDocument } from '../../utils/documentDownload';
 import { SampleBadge } from '../common/SampleBadge';
 
 export const AgendaPublicationSection: React.FC = () => {
@@ -129,13 +130,24 @@ export const AgendaPublicationSection: React.FC = () => {
                     </div>
                   </div>
 
-                  <Link
-                    to={`/publikasi`}
-                    className="w-8 h-8 rounded-full bg-primary text-on-primary hover:bg-secondary flex items-center justify-center flex-shrink-0 transition-colors"
-                    aria-label={`Unduh ${pub.title}`}
-                  >
-                    <Download className="w-4 h-4" />
-                  </Link>
+                  {isRealDocumentUrl(pub.documentUrl) ? (
+                    <button
+                      type="button"
+                      onClick={() => openOrDownloadDocument(pub.documentUrl, pub.slug || pub.title, pub.fileType)}
+                      className="w-8 h-8 rounded-full bg-primary text-on-primary hover:bg-secondary flex items-center justify-center flex-shrink-0 transition-colors"
+                      aria-label={`Unduh ${pub.title}`}
+                    >
+                      <Download className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <Link
+                      to={`/publikasi`}
+                      className="w-8 h-8 rounded-full bg-primary text-on-primary hover:bg-secondary flex items-center justify-center flex-shrink-0 transition-colors"
+                      aria-label={`Unduh ${pub.title}`}
+                    >
+                      <Download className="w-4 h-4" />
+                    </Link>
+                  )}
                 </div>
               ))}
             </div>

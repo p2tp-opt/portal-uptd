@@ -167,12 +167,13 @@ export async function uploadPublicationFile(file: File): Promise<{
     }
   }
 
-  // 2. Fallback aman ke inline data URL (maks 3 MB agar muat di database & localStorage)
-  const MAX_INLINE_BYTES = 3 * 1024 * 1024;
+  // 2. Fallback aman ke inline data URL (hingga 15 MB jika tersambung Supabase, 3 MB jika mode offline LocalStorage)
+  const MAX_INLINE_BYTES = supabase ? 15 * 1024 * 1024 : 3 * 1024 * 1024;
   if (file.size > MAX_INLINE_BYTES) {
+    const maxLabel = supabase ? '15 MB' : '3 MB';
     const detail = storageFailureReason ? ` (Storage: ${storageFailureReason})` : '';
     throw new Error(
-      `Ukuran berkas (${size}) melebihi batas simpan langsung 3 MB${detail}. Aktifkan bucket Storage 'publications' di Supabase (lihat skrip SQL di panduan), kompres PDF <= 3 MB, atau unggah ke Google Drive lalu tempel tautan HTTPS-nya.`
+      `Ukuran berkas (${size}) melebihi batas unggah langsung ${maxLabel}${detail}. Silakan kompres PDF menjadi <= ${maxLabel}, atau unggah ke Google Drive lalu tempel tautan HTTPS-nya.`
     );
   }
 

@@ -5,7 +5,7 @@ import { Publication } from '../types/content';
 import { contentRepository } from '../services/contentRepository';
 import { formatDateWITA } from '../utils/date';
 import { SampleBadge } from '../components/common/SampleBadge';
-import { toSafeExternalUrl } from '../utils/mediaUrl';
+import { isRealDocumentUrl, openOrDownloadDocument } from '../utils/documentDownload';
 
 export const PublicationPage: React.FC = () => {
   const [publications, setPublications] = useState<Publication[]>([]);
@@ -152,46 +152,31 @@ export const PublicationPage: React.FC = () => {
                   </div>
                 </div>
 
-                {(() => {
-                  const safeDocUrl = toSafeExternalUrl(pub.documentUrl);
-                  const isDataDoc = Boolean(
-                    pub.documentUrl &&
-                      /^data:application\/(pdf|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document);base64,/i.test(
-                        pub.documentUrl
+                {isRealDocumentUrl(pub.documentUrl) ? (
+                  <button
+                    type="button"
+                    onClick={() => openOrDownloadDocument(pub.documentUrl, pub.slug || pub.title, pub.fileType)}
+                    aria-label={`Unduh ${pub.title}`}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary hover:bg-secondary font-heading text-xs font-bold rounded-xl transition-colors shadow-sm flex-shrink-0"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Unduh Dokumen</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPlaceholderNotice(
+                        `"${pub.title}" merupakan data contoh (placeholder). Berkas PDF resmi akan tersedia setelah diunggah instansi.`
                       )
-                  );
-                  if (safeDocUrl || isDataDoc) {
-                    const ext = (pub.fileType || 'pdf').toLowerCase();
-                    return (
-                      <a
-                        href={safeDocUrl || pub.documentUrl}
-                        target={safeDocUrl ? '_blank' : undefined}
-                        rel={safeDocUrl ? 'noopener noreferrer' : undefined}
-                        download={isDataDoc ? `${pub.slug}.${ext}` : undefined}
-                        aria-label={`Unduh ${pub.title}`}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary hover:bg-secondary font-heading text-xs font-bold rounded-xl transition-colors shadow-sm flex-shrink-0"
-                      >
-                        <Download className="w-4 h-4" />
-                        <span>Unduh Dokumen</span>
-                      </a>
-                    );
-                  }
-                  return (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPlaceholderNotice(
-                          `"${pub.title}" merupakan data contoh (placeholder). Berkas PDF resmi akan tersedia setelah diunggah instansi.`
-                        )
-                      }
-                      aria-label={`Informasi dokumen ${pub.title}`}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-surface-container-low text-primary hover:bg-surface-container font-heading text-xs font-bold rounded-xl transition-colors border border-border-subtle flex-shrink-0"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>Dokumen Contoh</span>
-                    </button>
-                  );
-                })()}
+                    }
+                    aria-label={`Informasi dokumen ${pub.title}`}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-surface-container-low text-primary hover:bg-surface-container font-heading text-xs font-bold rounded-xl transition-colors border border-border-subtle flex-shrink-0"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Dokumen Contoh</span>
+                  </button>
+                )}
               </div>
             ))}
           </div>

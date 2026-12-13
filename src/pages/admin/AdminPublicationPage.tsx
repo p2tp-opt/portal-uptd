@@ -15,15 +15,7 @@ import {
 import { Publication } from '../../types/content';
 import { contentRepository, uploadPublicationFile } from '../../services/contentRepository';
 import { formatDateWITA } from '../../utils/date';
-import { toSafeExternalUrl } from '../../utils/mediaUrl';
-
-const ALLOWED_DATA_DOC_REGEX =
-  /^data:application\/(pdf|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document);base64,/i;
-
-function isRealDocumentUrl(url?: string): boolean {
-  if (!url) return false;
-  return Boolean(toSafeExternalUrl(url) || ALLOWED_DATA_DOC_REGEX.test(url));
-}
+import { isRealDocumentUrl, openOrDownloadDocument } from '../../utils/documentDownload';
 
 export const AdminPublicationPage: React.FC = () => {
   const [publications, setPublications] = useState<Publication[]>([]);
@@ -140,11 +132,13 @@ export const AdminPublicationPage: React.FC = () => {
     setPageError('');
 
     const trimmedTitle = formData.title.trim();
-    const trimmedDesc = formData.description.trim();
+    const trimmedDesc =
+      formData.description.trim() ||
+      `Dokumen ${formData.category} resmi UPTD Pengembangan Perlindungan Tanaman Perkebunan Provinsi Kalimantan Timur.`;
     const trimmedUrl = formData.documentUrl.trim();
 
-    if (!trimmedTitle || !trimmedDesc) {
-      setModalError('Judul dokumen dan deskripsi singkat wajib diisi.');
+    if (!trimmedTitle) {
+      setModalError('Judul dokumen wajib diisi.');
       return;
     }
 
@@ -310,20 +304,14 @@ export const AdminPublicationPage: React.FC = () => {
                       </td>
                       <td className="p-4 whitespace-nowrap">
                         {hasFile ? (
-                          <a
-                            href={docUrl}
-                            target={docUrl.startsWith('http') ? '_blank' : undefined}
-                            rel={docUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
-                            download={
-                              docUrl.startsWith('data:')
-                                ? `${item.slug}.${(item.fileType || 'pdf').toLowerCase()}`
-                                : undefined
-                            }
+                          <button
+                            type="button"
+                            onClick={() => openOrDownloadDocument(docUrl, item.slug || item.title, item.fileType)}
                             className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-badge-activity-bg text-badge-activity-text font-heading font-bold text-[10px] hover:underline"
                           >
                             <span>Tersedia</span>
                             <ExternalLink className="w-3 h-3" />
-                          </a>
+                          </button>
                         ) : (
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-gold-light text-tertiary-container font-heading font-bold text-[10px]">
                             Contoh
@@ -490,18 +478,19 @@ export const AdminPublicationPage: React.FC = () => {
                   />
                 )}
                 <span className="text-[11px] text-text-muted">
-                  Catatan: Unggahan file langsung dibatasi hingga 3 MB (atau bebas ukuran jika memakai tautan Google Drive / cloud `https://`).
+                  Mendukung unggah file langsung hingga 15 MB (atau bebas ukuran jika memakai tautan Google Drive / cloud `https://`).
                 </span>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="font-heading font-bold text-on-surface">Deskripsi Singkat Isi Dokumen</label>
+                <label className="font-heading font-bold text-on-surface">
+                  Deskripsi Singkat Isi Dokumen (Opsional)
+                </label>
                 <textarea
                   rows={3}
-                  required
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Ringkasan tentang isi dan manfaat pedoman/SOP ini..."
+                  placeholder="Ringkasan tentang isi dan manfaat pedoman/SOP ini (boleh dikosongkan)..."
                   className="w-full px-3 py-2 bg-surface-container-low rounded-xl border border-border-subtle focus:outline-none focus:ring-2 focus:ring-kaltim-gold"
                 />
               </div>
