@@ -18,12 +18,23 @@ import {
   Cloud,
   X,
   FileText,
+  Award,
+  ArrowUp,
+  ArrowDown,
+  RefreshCw,
 } from 'lucide-react';
-import { ProfileContact, ProfileDetail, OrgMember } from '../../types/content';
-import { contentRepository } from '../../services/contentRepository';
+import {
+  ProfileContact,
+  ProfileDetail,
+  OrgMember,
+  LeaderHistoryItem,
+  LeaderFrameStyle,
+} from '../../types/content';
+import { contentRepository, uploadGalleryImageFile } from '../../services/contentRepository';
 import { useSiteContext } from '../../context/useSiteContext';
 import { processImageFile } from '../../utils/fileUpload';
 import { defaultProfileDetail } from '../../data/defaultProfileDetail';
+import { LeaderFrameCard } from '../../components/common/LeaderFrameCard';
 
 export const AdminSettingsPage: React.FC = () => {
   const {
@@ -33,11 +44,14 @@ export const AdminSettingsPage: React.FC = () => {
     updateProfileDetail,
   } = useSiteContext();
 
-  const [activeTab, setActiveTab] = useState<'identitas' | 'tentang' | 'tupoksi' | 'struktur'>('identitas');
+  const [activeTab, setActiveTab] = useState<
+    'identitas' | 'tentang' | 'tupoksi' | 'struktur' | 'sejarah'
+  >('identitas');
   const [profile, setProfile] = useState<ProfileContact>(contextProfile);
   const [profileDetail, setProfileDetail] = useState<ProfileDetail>(contextProfileDetail || defaultProfileDetail);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingLeaderIdx, setUploadingLeaderIdx] = useState<number | null>(null);
 
   const logoInputRef = useRef<HTMLInputElement>(null);
   const structureImgInputRef = useRef<HTMLInputElement>(null);
@@ -190,6 +204,72 @@ export const AdminSettingsPage: React.FC = () => {
     });
   };
 
+  // Handler Sejarah Kepemimpinan Kepala UPTD
+  const handleAddLeaderHistory = () => {
+    const newItem: LeaderHistoryItem = {
+      id: `ldr-${Date.now()}`,
+      name: '',
+      period: '',
+      photoUrl: '',
+      frameStyle: 'gold-classic',
+      summary: '',
+    };
+    setProfileDetail((prev) => ({
+      ...prev,
+      leaderHistory: [...(prev.leaderHistory || []), newItem],
+    }));
+  };
+
+  const handleUpdateLeaderHistory = (
+    idx: number,
+    field: keyof LeaderHistoryItem,
+    val: string
+  ) => {
+    setProfileDetail((prev) => {
+      const updated = [...(prev.leaderHistory || [])];
+      if (!updated[idx]) return prev;
+      updated[idx] = { ...updated[idx], [field]: val };
+      return { ...prev, leaderHistory: updated };
+    });
+  };
+
+  const handleMoveLeaderHistory = (idx: number, direction: -1 | 1) => {
+    setProfileDetail((prev) => {
+      const list = [...(prev.leaderHistory || [])];
+      const target = idx + direction;
+      if (target < 0 || target >= list.length) return prev;
+      const [moved] = list.splice(idx, 1);
+      list.splice(target, 0, moved);
+      return { ...prev, leaderHistory: list };
+    });
+  };
+
+  const handleRemoveLeaderHistory = (idx: number) => {
+    setProfileDetail((prev) => ({
+      ...prev,
+      leaderHistory: (prev.leaderHistory || []).filter((_, i) => i !== idx),
+    }));
+  };
+
+  const handleLeaderHistoryPhotoUpload = async (
+    idx: number,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadingLeaderIdx(idx);
+    try {
+      const uploadedUrl = await uploadGalleryImageFile(file, 'sejarah-kepala-uptd');
+      handleUpdateLeaderHistory(idx, 'photoUrl', uploadedUrl);
+    } catch (err) {
+      alert('Gagal mengunggah foto Kepala UPTD: ' + String(err));
+    } finally {
+      setUploadingLeaderIdx(null);
+    }
+  };
+
   // Submit Simpan Seluruh Perubahan Profil
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -201,11 +281,22 @@ export const AdminSettingsPage: React.FC = () => {
       const cleanMissions = (profileDetail.missions || []).map((m) => m.trim()).filter(Boolean);
       const cleanDuties = profileDetail.duties.map((d) => d.trim()).filter(Boolean);
 
+      const cleanHistory = (profileDetail.leaderHistory || [])
+        .map((item) => ({
+          ...item,
+          name: item.name.trim(),
+          period: item.period.trim(),
+          photoUrl: item.photoUrl.trim(),
+          summary: item.summary?.trim() || '',
+        }))
+        .filter((item) => item.name || item.photoUrl || item.period);
+
       const cleanedDetail: ProfileDetail = {
         ...profileDetail,
         aboutParagraphs: cleanParagraphs.length > 0 ? cleanParagraphs : [''],
         missions: cleanMissions,
         duties: cleanDuties.length > 0 ? cleanDuties : [''],
+        leaderHistory: cleanHistory,
       };
 
       const updatedProf: ProfileContact = {
@@ -310,6 +401,19 @@ export const AdminSettingsPage: React.FC = () => {
         >
           <Users className="w-4 h-4" />
           <span>4. Struktur Organisasi ({profileDetail.organizationMembers?.length || 0})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('sejarah')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-heading font-bold transition-all whitespace-nowrap ${
+            activeTab === 'sejarah'
+              ? 'bg-primary text-on-primary shadow-xs'
+              : 'text-text-muted hover:bg-surface-container-high'
+          }`}
+        >
+          <Award className="w-4 h-4" />
+          <span>5. Sejarah Kepala UPTD ({profileDetail.leaderHistory?.length || 0})</span>
         </button>
       </div>
 
@@ -864,6 +968,272 @@ export const AdminSettingsPage: React.FC = () => {
                 ))}
               </div>
             </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB 5: SEJARAH KEPALA UPTD P2TP (BINGKAI FOTO KEPEMIMPINAN) */}
+        {/* ========================================================================= */}
+        {activeTab === 'sejarah' && (
+          <div className="flex flex-col gap-6 text-xs">
+            <div className="bg-surface-container-lowest p-6 rounded-2xl shadow-sm border border-border-subtle flex flex-col gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border-subtle pb-3">
+                <div>
+                  <h2 className="text-base font-heading font-bold text-primary">
+                    Bingkai Sejarah Kepemimpinan Kepala UPTD P2TP
+                  </h2>
+                  <p className="text-[11px] text-text-muted mt-0.5">
+                    Unggah foto berbingkai para Kepala UPTD yang pernah memimpin UPTD Pengembangan Perlindungan Tanaman Perkebunan (P2TP) beserta periode jabatannya.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddLeaderHistory}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-secondary text-on-secondary rounded-xl font-heading font-bold text-xs hover:bg-primary transition-colors shadow-xs self-start sm:self-auto flex-shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5 text-kaltim-gold" />
+                  <span>Tambah Bingkai Kepala UPTD</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-heading font-bold text-primary mb-1">
+                    Judul Seksi Sejarah UPTD
+                  </label>
+                  <input
+                    type="text"
+                    value={profileDetail.historyTitle ?? 'Sejarah Kepemimpinan Kepala UPTD P2TP'}
+                    onChange={(e) =>
+                      setProfileDetail({ ...profileDetail, historyTitle: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-outline/30 focus:border-secondary focus:ring-1 focus:ring-secondary text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-heading font-bold text-primary mb-1">
+                    Deskripsi Pengantar
+                  </label>
+                  <input
+                    type="text"
+                    value={
+                      profileDetail.historyDescription ??
+                      'Jejak kepemimpinan para Kepala UPTD Pengembangan Perlindungan Tanaman Perkebunan (P2TP) Dinas Perkebunan Provinsi Kalimantan Timur dari masa ke masa.'
+                    }
+                    onChange={(e) =>
+                      setProfileDetail({ ...profileDetail, historyDescription: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-outline/30 focus:border-secondary focus:ring-1 focus:ring-secondary text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {(!profileDetail.leaderHistory || profileDetail.leaderHistory.length === 0) ? (
+              <div className="bg-surface-container-lowest p-10 rounded-2xl border-2 border-dashed border-border-subtle text-center flex flex-col items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-gold-light text-tertiary-container flex items-center justify-center">
+                  <Award className="w-6 h-6" />
+                </div>
+                <div className="max-w-md">
+                  <h3 className="font-heading font-bold text-sm text-primary">
+                    Belum Ada Bingkai Kepala UPTD yang Ditambahkan
+                  </h3>
+                  <p className="text-xs text-text-muted mt-1 leading-relaxed">
+                    Klik tombol <strong>Tambah Bingkai Kepala UPTD</strong> di bawah ini untuk mengunggah foto Kepala UPTD terdahulu maupun yang sedang menjabat.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddLeaderHistory}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-secondary text-on-primary rounded-xl font-heading font-bold text-xs transition-colors shadow-sm"
+                >
+                  <Plus className="w-4 h-4 text-kaltim-gold" />
+                  <span>Tambah Bingkai Pertama</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-5">
+                {profileDetail.leaderHistory.map((leader, lIdx) => (
+                  <div
+                    key={leader.id || lIdx}
+                    className="bg-surface-container-lowest p-5 sm:p-6 rounded-2xl border border-border-subtle shadow-sm flex flex-col md:flex-row gap-6 items-start"
+                  >
+                    {/* Pratinjau Langsung Bingkai Foto */}
+                    <div className="w-full md:w-56 flex-shrink-0">
+                      <LeaderFrameCard
+                        item={leader}
+                        indexLabel={`Periode #${lIdx + 1}`}
+                      />
+                    </div>
+
+                    {/* Form Edit Bingkai */}
+                    <div className="flex-1 flex flex-col gap-3.5 w-full">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+                        <span className="font-heading font-bold text-xs text-secondary uppercase tracking-wider">
+                          Bingkai Kepala UPTD #{lIdx + 1}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={lIdx === 0}
+                            onClick={() => handleMoveLeaderHistory(lIdx, -1)}
+                            title="Geser ke atas"
+                            className="p-1.5 rounded-lg bg-surface-container-low text-primary hover:bg-surface-container disabled:opacity-35"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={lIdx === (profileDetail.leaderHistory?.length || 0) - 1}
+                            onClick={() => handleMoveLeaderHistory(lIdx, 1)}
+                            title="Geser ke bawah"
+                            className="p-1.5 rounded-lg bg-surface-container-low text-primary hover:bg-surface-container disabled:opacity-35"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveLeaderHistory(lIdx)}
+                            title="Hapus bingkai ini"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-low text-error hover:bg-error hover:text-white font-heading font-bold text-[11px] transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block font-heading font-bold text-primary mb-1">
+                            Nama Kepala UPTD &amp; Gelar
+                          </label>
+                          <input
+                            type="text"
+                            value={leader.name}
+                            onChange={(e) =>
+                              handleUpdateLeaderHistory(lIdx, 'name', e.target.value)
+                            }
+                            placeholder="Contoh: Ir. H. Ahmad Fauzi, M.P."
+                            className="w-full px-3 py-2 rounded-xl border border-outline/30 bg-surface-container-low font-bold text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-heading font-bold text-primary mb-1">
+                            Periode / Masa Jabatan
+                          </label>
+                          <input
+                            type="text"
+                            value={leader.period}
+                            onChange={(e) =>
+                              handleUpdateLeaderHistory(lIdx, 'period', e.target.value)
+                            }
+                            placeholder="Contoh: 2018 – 2022 atau 2024 – Sekarang"
+                            className="w-full px-3 py-2 rounded-xl border border-outline/30 bg-surface-container-low text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                        <div>
+                          <label className="block font-heading font-bold text-primary mb-1">
+                            Gaya Bingkai Foto
+                          </label>
+                          <select
+                            value={leader.frameStyle || 'gold-classic'}
+                            onChange={(e) =>
+                              handleUpdateLeaderHistory(
+                                lIdx,
+                                'frameStyle',
+                                e.target.value as LeaderFrameStyle
+                              )
+                            }
+                            className="w-full px-3 py-2 rounded-xl border border-outline/30 bg-surface-container-low text-xs font-semibold"
+                          >
+                            <option value="gold-classic">Bingkai Emas Klasik</option>
+                            <option value="emerald-formal">Bingkai Formal Instansi</option>
+                            <option value="modern-clean">Bingkai Modern Bersih</option>
+                          </select>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            id={`leader-history-photo-${leader.id}`}
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleLeaderHistoryPhotoUpload(lIdx, e)}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            disabled={uploadingLeaderIdx === lIdx}
+                            onClick={() =>
+                              document
+                                .getElementById(`leader-history-photo-${leader.id}`)
+                                ?.click()
+                            }
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-secondary hover:bg-primary text-on-secondary rounded-xl font-heading font-bold text-xs transition-colors shadow-xs disabled:opacity-50"
+                          >
+                            {uploadingLeaderIdx === lIdx ? (
+                              <>
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin text-kaltim-gold" />
+                                <span>Mengunggah Foto...</span>
+                              </>
+                            ) : (
+                              <>
+                                <Upload className="w-3.5 h-3.5 text-kaltim-gold" />
+                                <span>
+                                  {leader.photoUrl ? 'Ganti Foto Bingkai' : 'Upload Foto Kepala UPTD'}
+                                </span>
+                              </>
+                            )}
+                          </button>
+                          {leader.photoUrl && (
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateLeaderHistory(lIdx, 'photoUrl', '')}
+                              className="px-3 py-2 rounded-xl bg-surface-container-low text-error hover:bg-red-50 font-heading font-bold text-xs"
+                            >
+                              Hapus Foto
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block font-heading font-bold text-primary mb-1">
+                          Atau Tautan URL Foto (HTTPS)
+                        </label>
+                        <input
+                          type="text"
+                          value={leader.photoUrl}
+                          onChange={(e) =>
+                            handleUpdateLeaderHistory(lIdx, 'photoUrl', e.target.value)
+                          }
+                          placeholder="https://... atau klik Upload Foto Kepala UPTD di atas"
+                          className="w-full px-3 py-2 rounded-xl border border-outline/30 bg-surface-container-low text-xs font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-heading font-bold text-primary mb-1">
+                          Catatan Sejarah / Capaian Kepemimpinan (Opsional)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={leader.summary || ''}
+                          onChange={(e) =>
+                            handleUpdateLeaderHistory(lIdx, 'summary', e.target.value)
+                          }
+                          placeholder="Contoh: Mempelopori pengembangan Laboratorium Agens Pengendali Hayati dan Klinik Tanaman..."
+                          className="w-full px-3 py-2 rounded-xl border border-outline/30 bg-surface-container-low text-xs leading-relaxed"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

@@ -99,6 +99,17 @@ export interface OrgMember {
   section: string;
 }
 
+export type LeaderFrameStyle = 'gold-classic' | 'emerald-formal' | 'modern-clean';
+
+export interface LeaderHistoryItem {
+  id: string;
+  name: string;
+  period: string;
+  photoUrl: string;
+  frameStyle?: LeaderFrameStyle;
+  summary?: string;
+}
+
 export interface ProfileDetail {
   aboutTitle: string;
   aboutParagraphs: string[];
@@ -110,6 +121,9 @@ export interface ProfileDetail {
   structureDescription: string;
   structureImageUrl?: string;
   organizationMembers: OrgMember[];
+  historyTitle?: string;
+  historyDescription?: string;
+  leaderHistory?: LeaderHistoryItem[];
 }
 
 export interface ProfileContact {

@@ -1,11 +1,27 @@
 // src/pages/ProfilePage.tsx
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Breadcrumb } from '../components/common/Breadcrumb';
-import { ShieldCheck, Target, Award, Users, CheckCircle, Compass } from 'lucide-react';
+import { ShieldCheck, Target, Award, Users, CheckCircle, Compass, History, X, Calendar } from 'lucide-react';
 import { useSiteContext } from '../context/useSiteContext';
+import { LeaderHistoryItem } from '../types/content';
+import { LeaderFrameCard } from '../components/common/LeaderFrameCard';
 
 export const ProfilePage: React.FC = () => {
   const { profile, profileDetail } = useSiteContext();
+  const [selectedLeader, setSelectedLeader] = useState<LeaderHistoryItem | null>(null);
+
+  useEffect(() => {
+    if (!selectedLeader) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedLeader(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedLeader]);
+
+  const leaderHistory = profileDetail.leaderHistory || [];
 
   return (
     <div className="flex flex-col w-full pb-16">
@@ -188,7 +204,99 @@ export const ProfilePage: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* Sejarah Kepemimpinan Kepala UPTD P2TP */}
+        {leaderHistory.length > 0 && (
+          <section className="bg-surface-container-lowest p-6 sm:p-8 rounded-2xl shadow-sm border border-border-subtle flex flex-col gap-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
+              <div className="flex items-center gap-2 text-primary font-heading font-bold text-lg">
+                <History className="w-5 h-5 text-secondary" />
+                <h2>{profileDetail.historyTitle || 'Sejarah Kepemimpinan Kepala UPTD P2TP'}</h2>
+              </div>
+              <span className="text-xs text-secondary font-bold bg-surface-container-low px-3 py-1 rounded-full">
+                {leaderHistory.length} Periode Kepemimpinan
+              </span>
+            </div>
+
+            <p className="text-xs sm:text-sm text-text-muted">
+              {profileDetail.historyDescription ||
+                'Jejak kepemimpinan para Kepala UPTD Pengembangan Perlindungan Tanaman Perkebunan (P2TP) Dinas Perkebunan Provinsi Kalimantan Timur dari masa ke masa.'}
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {leaderHistory.map((item, idx) => (
+                <LeaderFrameCard
+                  key={item.id || idx}
+                  item={item}
+                  indexLabel={`Kepala ke-${idx + 1}`}
+                  onClick={() => setSelectedLeader(item)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
+
+      {/* Modal Pratinjau Bingkai Kepala UPTD */}
+      {selectedLeader && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedLeader.name || 'Detail Kepala UPTD'}
+          onClick={() => setSelectedLeader(null)}
+        >
+          <div
+            className="bg-surface-container-lowest rounded-3xl overflow-hidden shadow-2xl max-w-lg w-full border border-kaltim-gold flex flex-col relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedLeader(null)}
+              aria-label="Tutup detail pimpinan"
+              className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/70 hover:bg-black text-white flex items-center justify-center transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="bg-surface-container-low p-6 flex justify-center border-b border-border-subtle">
+              <div className="w-64 sm:w-72 rounded-2xl overflow-hidden border-[3px] border-kaltim-gold bg-surface-container-lowest p-1.5 shadow-lg">
+                <div className="aspect-[3/4] rounded-xl overflow-hidden bg-surface-container-high flex items-center justify-center">
+                  {selectedLeader.photoUrl ? (
+                    <img
+                      src={selectedLeader.photoUrl}
+                      alt={selectedLeader.name}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  ) : (
+                    <Award className="w-12 h-12 text-outline" />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-6 flex flex-col gap-2">
+              {selectedLeader.period && (
+                <span className="inline-flex items-center gap-1.5 self-start px-3 py-1 rounded-full bg-gold-light text-tertiary-container text-xs font-heading font-bold">
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Masa Jabatan: {selectedLeader.period}</span>
+                </span>
+              )}
+              <h3 className="font-heading font-extrabold text-lg text-primary">
+                {selectedLeader.name}
+              </h3>
+              <span className="text-xs font-semibold text-secondary">
+                Kepala UPTD Pengembangan Perlindungan Tanaman Perkebunan (P2TP)
+              </span>
+              {selectedLeader.summary && (
+                <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed mt-2 pt-2 border-t border-border-subtle">
+                  {selectedLeader.summary}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

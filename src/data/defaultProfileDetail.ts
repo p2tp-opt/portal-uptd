@@ -46,4 +46,8 @@ export const defaultProfileDetail: ProfileDetail = {
       section: 'Seksi Teknis',
     },
   ],
+  historyTitle: 'Sejarah Kepemimpinan Kepala UPTD P2TP',
+  historyDescription:
+    'Jejak kepemimpinan para Kepala UPTD Pengembangan Perlindungan Tanaman Perkebunan (P2TP) Dinas Perkebunan Provinsi Kalimantan Timur dari masa ke masa.',
+  leaderHistory: [],
 };
