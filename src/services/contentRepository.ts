@@ -26,6 +26,7 @@ import { defaultSiteSettings } from '../data/defaultSiteSettings';
 import { defaultServices } from '../data/defaultServices';
 import { defaultProfileDetail } from '../data/defaultProfileDetail';
 import { normalizeThemeSettings } from '../utils/theme';
+import { processMediaFile } from '../utils/fileUpload';
 import { supabase } from './supabaseClient';
 
 export interface ContentRepository {
@@ -94,6 +95,85 @@ function generateSlug(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function formatSupabaseWriteError(
+  error: { code?: string; message?: string } | null | undefined,
+  actionLabel: string
+): Error {
+  const msg = error?.message || 'Terjadi kesalahan pada server database.';
+  if (error?.code === '42501' || /row-level security|permission denied/i.test(msg)) {
+    return new Error(
+      `Izin untuk ${actionLabel} ditolak oleh kebijakan keamanan Supabase (RLS). Pastikan akun login Anda sudah terdaftar di tabel public.admin_users dan sesi login masih aktif.`
+    );
+  }
+  if (/payload too large|request entity too large|413|value too long|statement timeout/i.test(msg)) {
+    return new Error(
+      `Ukuran berkas dokumen terlalu besar untuk disimpan langsung ke database. Kompres file hingga <= 2 MB atau simpan file di cloud/Google Drive lalu tempel tautan HTTPS-nya.`
+    );
+  }
+  return new Error(`Gagal ${actionLabel}: ${msg}`);
+}
+
+export async function uploadPublicationFile(file: File): Promise<{
+  url: string;
+  size: string;
+  fileType: string;
+  storageUsed: boolean;
+}> {
+  const extMatch = file.name.toLowerCase().match(/\.([a-z0-9]+)$/);
+  const ext = extMatch ? extMatch[1] : 'pdf';
+  const fileType = ext === 'docx' ? 'DOCX' : ext === 'doc' ? 'DOC' : 'PDF';
+  const sizeKB = Math.max(1, Math.round(file.size / 1024));
+  const size = sizeKB >= 1024 ? `${(sizeKB / 1024).toFixed(1)} MB` : `${sizeKB} KB`;
+
+  // 1. Coba unggah ke bucket Supabase Storage 'publications' jika tersedia
+  if (supabase) {
+    try {
+      const safeName = generateSlug(file.name.replace(/\.[^/.]+$/, '')) || 'dokumen-sop';
+      const storagePath = `sop/${Date.now()}-${safeName}.${ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from('publications')
+        .upload(storagePath, file, {
+          upsert: false,
+          contentType: file.type || 'application/pdf',
+        });
+
+      if (!uploadError) {
+        const { data: pubUrlData } = supabase.storage
+          .from('publications')
+          .getPublicUrl(storagePath);
+        if (pubUrlData?.publicUrl) {
+          return {
+            url: pubUrlData.publicUrl,
+            size,
+            fileType,
+            storageUsed: true,
+          };
+        }
+      }
+    } catch {
+      // Lanjutkan ke fallback inline data URL bila bucket belum dibuat
+    }
+  }
+
+  // 2. Fallback aman ke inline data URL (maks 3 MB agar muat di database & localStorage)
+  const MAX_INLINE_BYTES = 3 * 1024 * 1024;
+  if (file.size > MAX_INLINE_BYTES) {
+    throw new Error(
+      `Ukuran berkas (${size}) terlalu besar untuk disimpan langsung ke database (maks. 3 MB). Silakan kompres PDF menjadi <= 3 MB, atau unggah ke Google Drive / cloud lalu tempel tautan HTTPS-nya.`
+    );
+  }
+
+  const media = await processMediaFile(file);
+  return {
+    url: media.dataUrl,
+    size: media.size,
+    fileType,
+    storageUsed: false,
+  };
+}
+
 // --------------------------------------------------------------------------
 // 1. IMPLEMENTASI LOCAL STORAGE (Fallback & Offline Standalone)
 // --------------------------------------------------------------------------
@@ -108,11 +188,16 @@ export class LocalStorageContentRepository implements ContentRepository {
     return defaultData;
   }
 
-  private setStorage<T>(key: string, data: T): void {
+  private setStorage<T>(key: string, data: T, throwOnError = false): void {
     try {
       localStorage.setItem(key, JSON.stringify(data));
-    } catch {
-      // ignore
+    } catch (err) {
+      if (throwOnError) {
+        throw new Error(
+          'Penyimpanan lokal browser penuh (batas ~5 MB). Gunakan file <= 3 MB atau tautan URL HTTPS.'
+        );
+      }
+      void err;
     }
   }
 
@@ -239,10 +324,11 @@ export class LocalStorageContentRepository implements ContentRepository {
   async createPublication(item: Omit<Publication, 'id' | 'slug'>): Promise<Publication> {
     const list = this.getStorage<Publication[]>(STORAGE_KEYS.PUBLICATIONS, mockPublications);
     const id = `pub-${Date.now()}`;
-    const slug = `${generateSlug(item.title)}-${Date.now().toString().slice(-4)}`;
+    const baseSlug = generateSlug(item.title) || 'dokumen-sop';
+    const slug = `${baseSlug}-${Date.now().toString(36)}`;
     const newItem: Publication = { ...item, id, slug, status: item.status || 'published' };
     list.unshift(newItem);
-    this.setStorage(STORAGE_KEYS.PUBLICATIONS, list);
+    this.setStorage(STORAGE_KEYS.PUBLICATIONS, list, true);
     return newItem;
   }
 
@@ -252,10 +338,11 @@ export class LocalStorageContentRepository implements ContentRepository {
     if (idx === -1) return null;
     const updated = { ...list[idx], ...item };
     if (item.title && item.title !== list[idx].title) {
-      updated.slug = `${generateSlug(item.title)}-${id.slice(-4)}`;
+      const baseSlug = generateSlug(item.title) || 'dokumen-sop';
+      updated.slug = `${baseSlug}-${id.slice(-4)}`;
     }
     list[idx] = updated;
-    this.setStorage(STORAGE_KEYS.PUBLICATIONS, list);
+    this.setStorage(STORAGE_KEYS.PUBLICATIONS, list, true);
     return updated;
   }
 
@@ -778,88 +865,108 @@ export class SupabaseContentRepository implements ContentRepository {
 
   async createPublication(item: Omit<Publication, 'id' | 'slug'>): Promise<Publication> {
     if (!supabase) return this.fallback.createPublication(item);
-    try {
-      const slug = `${generateSlug(item.title)}-${Date.now().toString().slice(-4)}`;
-      const { data, error } = await supabase
-        .from('publications')
-        .insert([
-          {
-            title: item.title,
-            slug,
-            description: item.description,
-            document_url: item.documentUrl,
-            file_size: item.fileSize,
-            file_type: item.fileType,
-            category: item.category,
-            published_at: item.publishedAt,
-            status: item.status || 'published',
-          },
-        ])
-        .select()
-        .single();
-
-      if (error || !data) return this.fallback.createPublication(item);
-
-      return {
-        id: data.id,
-        title: data.title,
-        slug: data.slug,
-        description: data.description,
-        documentUrl: data.document_url,
-        fileSize: data.file_size,
-        fileType: data.file_type,
-        category: data.category,
-        publishedAt: data.published_at,
-        status: data.status,
-      };
-    } catch {
-      return this.fallback.createPublication(item);
-    }
-  }
-
-  async updatePublication(id: string, item: Partial<Publication>): Promise<Publication | null> {
-    if (!supabase) return this.fallback.updatePublication(id, item);
-    try {
-      const { data, error } = await supabase
-        .from('publications')
-        .update({
+    const baseSlug = generateSlug(item.title) || 'dokumen-sop';
+    const slug = `${baseSlug}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const { data, error } = await supabase
+      .from('publications')
+      .insert([
+        {
           title: item.title,
+          slug,
           description: item.description,
           document_url: item.documentUrl,
           file_size: item.fileSize,
           file_type: item.fileType,
           category: item.category,
-        })
-        .eq('id', id)
-        .select()
-        .single();
+          published_at: item.publishedAt,
+          status: item.status || 'published',
+        },
+      ])
+      .select()
+      .single();
 
-      if (error || !data) return this.fallback.updatePublication(id, item);
-      return {
-        id: data.id,
-        title: data.title,
-        slug: data.slug,
-        description: data.description,
-        documentUrl: data.document_url,
-        fileSize: data.file_size,
-        fileType: data.file_type,
-        category: data.category,
-        publishedAt: data.published_at,
-        status: data.status,
-      };
-    } catch {
-      return this.fallback.updatePublication(id, item);
+    if (error || !data) {
+      throw formatSupabaseWriteError(error, 'menyimpan dokumen SOP');
     }
+
+    return {
+      id: data.id,
+      title: data.title,
+      slug: data.slug,
+      description: data.description,
+      documentUrl: data.document_url,
+      fileSize: data.file_size,
+      fileType: data.file_type,
+      category: data.category,
+      publishedAt: data.published_at,
+      status: data.status,
+    };
+  }
+
+  async updatePublication(id: string, item: Partial<Publication>): Promise<Publication | null> {
+    if (!supabase) return this.fallback.updatePublication(id, item);
+
+    // Jika yang diedit adalah item contoh (bukan UUID di Supabase), simpan sebagai baris baru di Supabase
+    if (!UUID_REGEX.test(id)) {
+      return this.createPublication({
+        title: item.title || 'Dokumen SOP',
+        description: item.description || '',
+        documentUrl: item.documentUrl || '#',
+        fileSize: item.fileSize,
+        fileType: item.fileType || 'PDF',
+        category: item.category || 'Regulasi & SOP',
+        publishedAt: item.publishedAt || new Date().toISOString(),
+        status: item.status || 'published',
+      });
+    }
+
+    const updatePayload: Record<string, unknown> = {};
+    if (item.title !== undefined) {
+      updatePayload.title = item.title;
+      const baseSlug = generateSlug(item.title) || 'dokumen-sop';
+      updatePayload.slug = `${baseSlug}-${id.slice(-4)}`;
+    }
+    if (item.description !== undefined) updatePayload.description = item.description;
+    if (item.documentUrl !== undefined) updatePayload.document_url = item.documentUrl;
+    if (item.fileSize !== undefined) updatePayload.file_size = item.fileSize;
+    if (item.fileType !== undefined) updatePayload.file_type = item.fileType;
+    if (item.category !== undefined) updatePayload.category = item.category;
+
+    const { data, error } = await supabase
+      .from('publications')
+      .update(updatePayload)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error || !data) {
+      throw formatSupabaseWriteError(error, 'memperbarui dokumen SOP');
+    }
+
+    return {
+      id: data.id,
+      title: data.title,
+      slug: data.slug,
+      description: data.description,
+      documentUrl: data.document_url,
+      fileSize: data.file_size,
+      fileType: data.file_type,
+      category: data.category,
+      publishedAt: data.published_at,
+      status: data.status,
+    };
   }
 
   async deletePublication(id: string): Promise<boolean> {
     if (!supabase) return this.fallback.deletePublication(id);
-    try {
-      const { error } = await supabase.from('publications').delete().eq('id', id);
-      return !error;
-    } catch {
+    if (!UUID_REGEX.test(id)) {
       return this.fallback.deletePublication(id);
     }
+    const { error } = await supabase.from('publications').delete().eq('id', id);
+    if (error) {
+      throw formatSupabaseWriteError(error, 'menghapus dokumen SOP');
+    }
+    return true;
   }
 
   async listPhotos(opts?: ListOptions): Promise<Photo[]> {

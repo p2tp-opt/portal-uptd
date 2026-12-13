@@ -154,14 +154,20 @@ export const PublicationPage: React.FC = () => {
 
                 {(() => {
                   const safeDocUrl = toSafeExternalUrl(pub.documentUrl);
-                  const isDataDoc = pub.documentUrl?.startsWith('data:application/pdf');
+                  const isDataDoc = Boolean(
+                    pub.documentUrl &&
+                      /^data:application\/(pdf|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document);base64,/i.test(
+                        pub.documentUrl
+                      )
+                  );
                   if (safeDocUrl || isDataDoc) {
+                    const ext = (pub.fileType || 'pdf').toLowerCase();
                     return (
                       <a
                         href={safeDocUrl || pub.documentUrl}
                         target={safeDocUrl ? '_blank' : undefined}
                         rel={safeDocUrl ? 'noopener noreferrer' : undefined}
-                        download={isDataDoc ? `${pub.slug}.pdf` : undefined}
+                        download={isDataDoc ? `${pub.slug}.${ext}` : undefined}
                         aria-label={`Unduh ${pub.title}`}
                         className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary hover:bg-secondary font-heading text-xs font-bold rounded-xl transition-colors shadow-sm flex-shrink-0"
                       >
