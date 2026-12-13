@@ -22,6 +22,8 @@ import {
   ArrowUp,
   ArrowDown,
   RefreshCw,
+  ArrowUpDown,
+  GripVertical,
 } from 'lucide-react';
 import {
   ProfileContact,
@@ -52,6 +54,7 @@ export const AdminSettingsPage: React.FC = () => {
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingLeaderIdx, setUploadingLeaderIdx] = useState<number | null>(null);
+  const [draggedLeaderIdx, setDraggedLeaderIdx] = useState<number | null>(null);
 
   const logoInputRef = useRef<HTMLInputElement>(null);
   const structureImgInputRef = useRef<HTMLInputElement>(null);
@@ -240,6 +243,29 @@ export const AdminSettingsPage: React.FC = () => {
       if (target < 0 || target >= list.length) return prev;
       const [moved] = list.splice(idx, 1);
       list.splice(target, 0, moved);
+      return { ...prev, leaderHistory: list };
+    });
+  };
+
+  const handleSetLeaderPosition = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx) return;
+    setProfileDetail((prev) => {
+      const list = [...(prev.leaderHistory || [])];
+      if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length) return prev;
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      return { ...prev, leaderHistory: list };
+    });
+  };
+
+  const handleSortLeaderByPeriod = () => {
+    setProfileDetail((prev) => {
+      const list = [...(prev.leaderHistory || [])];
+      const extractStartYear = (period: string) => {
+        const match = period.match(/(19|20)\d{2}/);
+        return match ? parseInt(match[0], 10) : Number.MAX_SAFE_INTEGER;
+      };
+      list.sort((a, b) => extractStartYear(a.period) - extractStartYear(b.period));
       return { ...prev, leaderHistory: list };
     });
   };
@@ -986,14 +1012,27 @@ export const AdminSettingsPage: React.FC = () => {
                     Unggah foto berbingkai para Kepala UPTD yang pernah memimpin UPTD Pengembangan Perlindungan Tanaman Perkebunan (P2TP) beserta periode jabatannya.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleAddLeaderHistory}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-secondary text-on-secondary rounded-xl font-heading font-bold text-xs hover:bg-primary transition-colors shadow-xs self-start sm:self-auto flex-shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5 text-kaltim-gold" />
-                  <span>Tambah Bingkai Kepala UPTD</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto flex-shrink-0">
+                  {(profileDetail.leaderHistory?.length || 0) > 1 && (
+                    <button
+                      type="button"
+                      onClick={handleSortLeaderByPeriod}
+                      title="Urutkan otomatis berdasarkan tahun awal jabatan"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 bg-surface-container-low hover:bg-surface-container text-primary border border-border-subtle rounded-xl font-heading font-bold text-xs transition-colors"
+                    >
+                      <ArrowUpDown className="w-3.5 h-3.5 text-secondary" />
+                      <span>Urutkan Tahun Terdahulu</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleAddLeaderHistory}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-secondary text-on-secondary rounded-xl font-heading font-bold text-xs hover:bg-primary transition-colors shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-kaltim-gold" />
+                    <span>Tambah Bingkai Kepala UPTD</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1053,31 +1092,98 @@ export const AdminSettingsPage: React.FC = () => {
               </div>
             ) : (
               <div className="flex flex-col gap-5">
+                {profileDetail.leaderHistory.length > 1 && (
+                  <div className="p-3.5 rounded-2xl bg-gold-light border border-kaltim-gold/40 flex flex-col gap-2">
+                    <span className="font-heading font-bold text-[11px] text-tertiary-container">
+                      Urutan Tampil di Halaman Profil (1 = Paling Dahulu Menjabat → Terbaru):
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {profileDetail.leaderHistory.map((ldr, idx) => (
+                        <span
+                          key={ldr.id || idx}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-lowest border border-border-subtle text-[11px] font-heading font-bold text-primary shadow-xs"
+                        >
+                          <span className="w-4 h-4 rounded-full bg-primary text-on-primary text-[10px] flex items-center justify-center">
+                            {idx + 1}
+                          </span>
+                          <span className="truncate max-w-[160px]">
+                            {ldr.name || `Kepala #${idx + 1}`}
+                          </span>
+                          {ldr.period && (
+                            <span className="text-text-muted font-normal">({ldr.period})</span>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {profileDetail.leaderHistory.map((leader, lIdx) => (
                   <div
                     key={leader.id || lIdx}
-                    className="bg-surface-container-lowest p-5 sm:p-6 rounded-2xl border border-border-subtle shadow-sm flex flex-col md:flex-row gap-6 items-start"
+                    draggable
+                    onDragStart={() => setDraggedLeaderIdx(lIdx)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => {
+                      if (draggedLeaderIdx !== null && draggedLeaderIdx !== lIdx) {
+                        handleSetLeaderPosition(draggedLeaderIdx, lIdx);
+                      }
+                      setDraggedLeaderIdx(null);
+                    }}
+                    onDragEnd={() => setDraggedLeaderIdx(null)}
+                    className={`bg-surface-container-lowest p-5 sm:p-6 rounded-2xl border shadow-sm flex flex-col md:flex-row gap-6 items-start transition-all ${
+                      draggedLeaderIdx === lIdx
+                        ? 'border-kaltim-gold opacity-60 ring-2 ring-kaltim-gold/40'
+                        : 'border-border-subtle'
+                    }`}
                   >
                     {/* Pratinjau Langsung Bingkai Foto */}
                     <div className="w-full md:w-56 flex-shrink-0">
                       <LeaderFrameCard
                         item={leader}
-                        indexLabel={`Periode #${lIdx + 1}`}
+                        indexLabel={`Kepala ke-${lIdx + 1}`}
                       />
                     </div>
 
                     {/* Form Edit Bingkai */}
                     <div className="flex-1 flex flex-col gap-3.5 w-full">
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border-subtle">
-                        <span className="font-heading font-bold text-xs text-secondary uppercase tracking-wider">
-                          Bingkai Kepala UPTD #{lIdx + 1}
-                        </span>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
+                          <span
+                            title="Seret untuk mengatur posisi urutan"
+                            className="cursor-grab active:cursor-grabbing text-outline hover:text-primary"
+                          >
+                            <GripVertical className="w-4 h-4" />
+                          </span>
+                          <span className="font-heading font-bold text-xs text-secondary uppercase tracking-wider">
+                            Urutan #{lIdx + 1} {lIdx === 0 ? '(Paling Terdahulu)' : ''}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {(profileDetail.leaderHistory?.length || 0) > 1 && (
+                            <select
+                              aria-label={`Pilih urutan posisi untuk ${leader.name || `Kepala #${lIdx + 1}`}`}
+                              value={lIdx}
+                              onChange={(e) => handleSetLeaderPosition(lIdx, Number(e.target.value))}
+                              className="px-2 py-1 rounded-lg border border-border-subtle bg-surface-container-low text-[11px] font-heading font-bold text-primary"
+                            >
+                              {(profileDetail.leaderHistory || []).map((_, posIdx) => (
+                                <option key={posIdx} value={posIdx}>
+                                  Posisi #{posIdx + 1}
+                                  {posIdx === 0
+                                    ? ' (Terawal)'
+                                    : posIdx === (profileDetail.leaderHistory?.length || 1) - 1
+                                      ? ' (Terbaru)'
+                                      : ''}
+                                </option>
+                              ))}
+                            </select>
+                          )}
                           <button
                             type="button"
                             disabled={lIdx === 0}
                             onClick={() => handleMoveLeaderHistory(lIdx, -1)}
-                            title="Geser ke atas"
+                            title="Geser lebih awal"
                             className="p-1.5 rounded-lg bg-surface-container-low text-primary hover:bg-surface-container disabled:opacity-35"
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
@@ -1086,7 +1192,7 @@ export const AdminSettingsPage: React.FC = () => {
                             type="button"
                             disabled={lIdx === (profileDetail.leaderHistory?.length || 0) - 1}
                             onClick={() => handleMoveLeaderHistory(lIdx, 1)}
-                            title="Geser ke bawah"
+                            title="Geser lebih baru"
                             className="p-1.5 rounded-lg bg-surface-container-low text-primary hover:bg-surface-container disabled:opacity-35"
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
