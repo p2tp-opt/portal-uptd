@@ -27,7 +27,7 @@ export const PublicationPage: React.FC = () => {
       });
   }, [query, selectedCategory]);
 
-  const categories = ['Semua', 'Buku Saku Teknis', 'Pedoman Teknis', 'Regulasi & SOP'];
+  const categories = ['Semua', 'Buku Saku Teknis', 'Pedoman Teknis', 'Regulasi & SOP', 'Modul Pelatihan'];
 
   return (
     <div className="flex flex-col w-full pb-16">

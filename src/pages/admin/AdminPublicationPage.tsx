@@ -478,7 +478,7 @@ export const AdminPublicationPage: React.FC = () => {
                   />
                 )}
                 <span className="text-[11px] text-text-muted">
-                  Mendukung unggah file langsung hingga 15 MB (atau bebas ukuran jika memakai tautan Google Drive / cloud `https://`).
+                  Mendukung unggah file langsung hingga 15 MB (atau bebas ukuran jika memakai tautan Google Drive / cloud https://).
                 </span>
               </div>
 
